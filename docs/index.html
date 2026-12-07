@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Review AWS IAM policies for AI and ML workloads with PolicyLens. Find broad permissions and get concrete least-privilege fixes.">
+  <title>PolicyLens · IAM policy review for AI workloads</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #101d30;
+      background: #f6f8fb;
+      line-height: 1.55;
+      --muted: #4b5a6e;
+      --blue: #164eaa;
+      --border: #d8e1ee;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    h1, h2, h3, p, figure, dl, dd { margin: 0; }
+    a { color: var(--blue); }
+    :focus-visible { outline: 3px solid #2571db; outline-offset: 4px; }
+    .wrap { width: min(1120px, calc(100% - 2.5rem)); margin-inline: auto; }
+    .site-header { border-bottom: 1px solid var(--border); background: #fff; }
+    .site-header .wrap, footer .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .75rem 1.25rem;
+      padding-block: 1rem;
+    }
+    .brand { color: inherit; font-size: 1.2rem; font-weight: 800; letter-spacing: -.05em; }
+    .brand span { color: var(--blue); }
+    .repo-link { font-size: .9rem; font-weight: 650; text-underline-offset: .2em; }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(2rem, 6vw, 5rem);
+      padding-block: clamp(3rem, 8vw, 6.5rem);
+    }
+    h1 { font-size: clamp(2.5rem, 6vw, 4.4rem); line-height: 1.04; letter-spacing: -.065em; }
+    .intro { max-width: 38ch; margin-top: 1.25rem; color: var(--muted); font-size: 1.1rem; }
+    .button {
+      display: inline-block;
+      border: 1px solid transparent;
+      border-radius: .55rem;
+      padding: .72rem 1.1rem;
+      color: #fff;
+      background: var(--blue);
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .button:hover { background: #123d87; }
+    .hero .button { margin-top: 1.65rem; }
+    .demo {
+      overflow: hidden;
+      border-radius: 1rem;
+      background: #101d30;
+      color: #f4f8ff;
+      border: 1px solid #253b58;
+      box-shadow: 0 16px 35px #101d3022;
+    }
+    .demo-frame { padding: clamp(1.1rem, 4vw, 1.85rem); }
+    .demo h2 { font-size: 1.15rem; line-height: 1.25; }
+    .score-label { margin-top: 1rem; color: #b9cbe2; font-size: .85rem; }
+    .score { color: #a8d7ff; font-size: 2.6rem; line-height: 1.15; font-weight: 750; }
+    .score span { font-size: .95rem; color: #b9cbe2; }
+    .finding { margin-top: 1rem; border: 1px solid #3c526f; border-radius: .6rem; padding: .8rem; }
+    .finding p + p { margin-top: .3rem; }
+    .finding h3 { font-size: .95rem; }
+    .finding p { color: #cbd9e9; font-size: .86rem; }
+    .severity { display: inline-block; margin-bottom: .35rem; color: #ffd9aa; font-size: .78rem; font-weight: 750; }
+    figcaption { background: #1b2c43; padding: .65rem 1.1rem; color: #d4e0f0; font-size: .82rem; }
+    .benefits {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: clamp(3rem, 7vw, 5.5rem);
+    }
+    .benefits article { border: 1px solid var(--border); border-radius: .75rem; background: #fff; padding: 1.25rem; }
+    .benefits h2 { font-size: 1.15rem; line-height: 1.25; }
+    .benefits p { margin-top: .55rem; color: var(--muted); }
+    .waitlist {
+      display: grid;
+      grid-template-columns: minmax(0, .85fr) minmax(0, 1fr);
+      gap: clamp(1.4rem, 5vw, 4rem);
+      margin-bottom: 3rem;
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      background: #eaf1fb;
+      padding: clamp(1.2rem, 5vw, 3rem);
+    }
+    .waitlist h2 { font-size: clamp(1.6rem, 4vw, 2.35rem); line-height: 1.1; letter-spacing: -.04em; }
+    .waitlist h2 + p { margin-top: .6rem; color: var(--muted); max-width: 34ch; }
+    label { display: block; font-weight: 700; font-size: .93rem; }
+    label span { color: var(--muted); font-weight: 450; }
+    input, textarea {
+      display: block;
+      width: 100%;
+      margin: .3rem 0 .85rem;
+      border: 1px solid #8294ad;
+      border-radius: .45rem;
+      background: #fff;
+      color: inherit;
+      padding: .6rem .65rem;
+      font: inherit;
+    }
+    textarea { resize: vertical; }
+    .form-note { margin-bottom: .85rem; font-size: .85rem; color: var(--muted); }
+    .form-status { margin-top: .6rem; font-weight: 650; font-size: .9rem; }
+    .form-status:empty { display: none; }
+    footer { border-top: 1px solid var(--border); color: var(--muted); font-size: .87rem; }
+    @media (max-width: 740px) {
+      .hero, .benefits, .waitlist { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <span class="brand">Policy<span>Lens</span></span>
+      <a class="repo-link" href="https://github.com/devinty/policylens">View on GitHub</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="headline">
+      <div>
+        <h1 id="headline">Find risky IAM permissions in your AI workloads</h1>
+        <p class="intro">Paste an AWS policy to review access to Bedrock, SageMaker, and the data and credentials your workloads use.</p>
+        <a class="button" href="#waitlist">Join the waitlist</a>
+      </div>
+      <figure class="demo" aria-labelledby="demo-caption">
+        <!-- Replace the mock report with a screenshot when a demo image is available. -->
+        <div class="demo-frame">
+          <h2>Policy risk report</h2>
+          <dl>
+            <dt class="score-label">Risk score</dt>
+            <dd class="score">30<span> / 100</span></dd>
+          </dl>
+          <div class="finding">
+            <span class="severity">High</span>
+            <h3>Unscoped SageMaker training job creation</h3>
+            <p>Limit training jobs to your project’s job name prefix.</p>
+          </div>
+        </div>
+        <figcaption id="demo-caption">Demo screenshot placeholder</figcaption>
+      </figure>
+    </section>
+    <section class="benefits" aria-label="Benefits">
+      <article>
+        <h2>Spot broad access</h2>
+        <p>Find policies that grant access to every model, training job, or S3 bucket where a narrower grant would do.</p>
+      </article>
+      <article>
+        <h2>Know what to fix first</h2>
+        <p>Use severity and a 0–100 risk score to triage findings, then adapt the included IAM examples.</p>
+      </article>
+      <article>
+        <h2>Share the findings</h2>
+        <p>Export Markdown or PDF for a pull request, a review ticket, or a teammate.</p>
+      </article>
+    </section>
+    <section id="waitlist" class="waitlist" aria-labelledby="waitlist-heading">
+      <div>
+        <h2 id="waitlist-heading">Get PolicyLens updates</h2>
+        <p>Join the waitlist and tell us what would make IAM policy reviews easier for your team.</p>
+      </div>
+      <form id="waitlist-form" action="https://formspree.io/f/REPLACE_WITH_FORM_ID" method="post">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254">
+        <label for="feedback">Feedback <span>(optional)</span></label>
+        <textarea id="feedback" name="feedback" rows="3" maxlength="1000" aria-describedby="feedback-note"></textarea>
+        <p id="feedback-note" class="form-note">Keep IAM policies and AWS credentials out of this form.</p>
+        <button type="submit" class="button">Join the waitlist</button>
+        <p id="form-status" class="form-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>PolicyLens</span>
+      <a class="repo-link" href="https://github.com/devinty/policylens">Source code</a>
+    </div>
+  </footer>
+  <script>
+    const form = document.getElementById("waitlist-form");
+    form.addEventListener("submit", (event) => {
+      if (new URL(form.action).pathname === "/f/REPLACE_WITH_FORM_ID") {
+        event.preventDefault();
+        document.getElementById("form-status").textContent = "Waitlist signup is not currently open.";
+      }
+    });
+  </script>
+</body>
+</html>
