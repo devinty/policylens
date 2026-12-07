@@ -27,5 +27,8 @@
     <button type="submit" class="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Analyze policy</button>
   </form>
   <p id="privacy-note" class="mt-5 text-sm leading-relaxed text-slate-600"><strong class="font-semibold text-slate-800">Privacy.</strong> PolicyLens analyzes your policy in memory and does not log or store its contents. The browser loads Tailwind from a CDN for styling.</p>
+  {% if config.LLM_EXPLAINER is not none %}
+  <p class="mt-2 text-sm text-slate-600">AI explanations send rule IDs, titles, severities, and counts to the configured provider.</p>
+  {% endif %}
 </section>
 {% endblock %}

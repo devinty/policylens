@@ -1,9 +1,10 @@
 """Accept policy submissions and render their reports."""
 
-from flask import Blueprint, Response, make_response, render_template, request
+from flask import Blueprint, Response, current_app, make_response, render_template, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .analyzer.engine import MAX_POLICY_BYTES, PolicyValidationError, analyze_policy
+from .llm.explain import Explainer
 
 policies = Blueprint("policies", __name__)
 
@@ -45,4 +46,14 @@ def analyze() -> Response | str:
         report = analyze_policy(data)
     except PolicyValidationError as error:
         return make_response(render_template("index.html", error=str(error)), 400)
-    return render_template("results.html", report=report)
+    explainer: Explainer | None = current_app.config["LLM_EXPLAINER"]
+    explanation_requested = explainer is not None and bool(report.findings)
+    explanation = explainer.explain(report.findings) if explainer is not None else None
+    titles = {finding.id: finding.title for finding in report.findings}
+    return render_template(
+        "results.html",
+        report=report,
+        explanation=explanation,
+        explanation_unavailable=explanation_requested and explanation is None,
+        finding_titles=titles,
+    )

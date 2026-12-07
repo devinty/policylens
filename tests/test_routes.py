@@ -14,7 +14,8 @@ FIXTURES = Path(__file__).with_name("fixtures")
 
 
 @pytest.fixture
-def client() -> FlaskClient:
+def client(monkeypatch: pytest.MonkeyPatch) -> FlaskClient:
+    monkeypatch.setenv("LLM_PROVIDER", "")
     app = create_app()
     app.testing = True
     return app.test_client()

@@ -52,4 +52,20 @@ Every finding includes a `fix_snippet` with an example IAM policy in JSON. The
 examples use fake account IDs and sample resources. Adapt the example to the
 affected statement and preserve any existing restrictions before applying it.
 
-Run the tests with `python -m pytest -q` from an activated virtual environment.
+### Optional AI explanations
+
+Copy `.env.example` to `.env` and set `LLM_PROVIDER` to `openai` or
+`anthropic`. Set only the matching key (`OPENAI_API_KEY` or
+`ANTHROPIC_API_KEY`). Optionally set `LLM_MODEL` to override the default
+(`gpt-4.1-mini` for OpenAI, `claude-haiku-4-5` for Anthropic). Restart Flask
+after changing these settings.
+
+The selected provider receives aggregate rule IDs, titles, severities, and
+counts. It provides a plain-English summary and suggested rule order. Policy
+JSON, statement IDs, ARNs, and remediation snippets stay out of the provider
+request. OpenAI requests set `store` to `false`.
+
+The deterministic report and score are available without a key, when there are
+no findings, or when the provider request fails. Run the tests with
+`python -m pytest -q` from an activated virtual environment. Provider calls
+are mocked in tests.
