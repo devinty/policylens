@@ -23,6 +23,18 @@
       "Effect": "Allow",
       "Action": ["secretsmanager:GetSecretValue", "kms:Decrypt"],
       "Resource": ["*"]
+    },
+    {
+      "Sid": "InvokeAnyFoundationModel",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:us-east-1::foundation-model/*"
+    },
+    {
+      "Sid": "CreateAnyTrainingJob",
+      "Effect": "Allow",
+      "Action": "sagemaker:CreateTrainingJob",
+      "Resource": "*"
     }
   ]
 }

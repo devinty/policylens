@@ -16,6 +16,9 @@ FIXTURES = Path(__file__).with_name("fixtures")
         ("PL003", 2, "EditPermissions", "High"),
         ("PL004", 3, "ReadWriteAllData", "High"),
         ("PL005", 4, "ReadAnySecretOrDecrypt", "High"),
+        ("PL006", 6, "CreateAnyTrainingJob", "Medium"),
+        ("PL007", 5, "InvokeAnyFoundationModel", "High"),
+        ("PL008", 6, "CreateAnyTrainingJob", "High"),
     ],
 )
 def test_rules(rule_id: str, index: int, sid: str, severity: str) -> None:
@@ -36,7 +39,7 @@ def test_scores_and_summary() -> None:
     bad = analyze_policy(data)
     assert bad == analyze_policy(data.decode())
     assert bad.risk_score == 100
-    assert bad.severity_summary == {"Critical": 1, "High": 8, "Medium": 2, "Low": 1}
+    assert bad.severity_summary == {"Critical": 1, "High": 12, "Medium": 10, "Low": 2}
     good = analyze_policy((FIXTURES / "good-policy.json").read_bytes())
     assert good.risk_score == 0
     assert good.findings == ()
@@ -46,15 +49,15 @@ def test_scores_and_summary() -> None:
 @pytest.mark.parametrize(
     ("action", "resource", "ids"),
     [
-        ("IAM:PassRol?", "*", {"PL001", "PL002"}),
-        ("iam:Attach*Policy", "arn:aws:iam::123456789012:role/demo", {"PL001", "PL003"}),
-        ("s3:*", "arn:aws:s3:::policylens-example-data", {"PL001", "PL004"}),
+        ("IAM:PassRol?", "*", {"PL001", "PL002", "PL006"}),
+        ("iam:Attach*Policy", "arn:aws:iam::123456789012:role/demo", {"PL001", "PL003", "PL006"}),
+        ("s3:*", "arn:aws:s3:::policylens-example-data", {"PL001", "PL004", "PL006"}),
         ("s3:GetObjectVersion", "*", {"PL001", "PL004"}),
         ("s3:GetObject", "arn:aws:s3:::policylens-example-data/training/*", {"PL001"}),
         ("s3:ListAllMyBuckets", "*", {"PL001"}),
-        ("KMS:Decryp?", "arn:aws:kms:us-east-1:123456789012:key/*", {"PL001", "PL005"}),
-        ("kms:Decrypt", "arn:aws:kms:*:123456789012:*", {"PL001", "PL005"}),
-        ("secretsmanager:GetSecretValue", "*", {"PL001", "PL005"}),
+        ("KMS:Decryp?", "arn:aws:kms:us-east-1:123456789012:key/*", {"PL001", "PL005", "PL006"}),
+        ("kms:Decrypt", "arn:aws:kms:*:123456789012:*", {"PL001", "PL005", "PL006"}),
+        ("secretsmanager:GetSecretValue", "*", {"PL001", "PL005", "PL006"}),
         ("sagemaker:DescribeTrainingJob", "*", {"PL001"}),
     ],
 )
@@ -78,8 +81,63 @@ def test_deny_and_exclusions() -> None:
         {"Effect": "Allow", "Action": "kms:Decrypt", "NotResource": "arn:aws:kms:us-east-1:123456789012:key/demo"},
     ]}))
     assert [(item.id, item.statement_index) for item in report.findings] == [
-        ("PL001", 1), ("PL001", 2),
+        ("PL001", 1), ("PL001", 2), ("PL006", 2),
     ]
+
+
+@pytest.mark.parametrize(("condition", "expected"), [
+    ({}, True),
+    ({"StringEquals": {"aws:RequestedRegion": "us-east-1"}}, True),
+    ({"Bool": {"aws:MultiFactorAuthPresent": "false"}}, True),
+    ({"BoolIfExists": {"aws:MultiFactorAuthPresent": "true"}}, True),
+    ({"Bool": {"aws:multifactorauthpresent": True}}, False),
+    ({"IpAddress": {"aws:SourceIp": ["192.0.2.0/24", "2001:db8::/32"]}}, False),
+    ({"IpAddress": {"aws:SourceIp": ["192.0.2.0/24", "::/0"]}}, True),
+    ({"IpAddress": {"aws:SourceIp": "invalid"}}, True),
+    ({"NotIpAddress": {"aws:SourceIp": "192.0.2.0/24"}}, True),
+    ({"StringEquals": {"aws:SourceVpc": "vpc-0123456789abcdef0"}}, False),
+    ({"StringEquals": {"aws:SourceVpce": "vpce-0123456789abcdef0"}}, False),
+    ({"ArnEquals": {
+        "aws:SourceVpcArn": "arn:aws:ec2:us-east-1:123456789012:vpc/vpc-0123456789abcdef0",
+    }}, False),
+    ({"StringLike": {"aws:SourceVpc": "vpc-*"}}, True),
+])
+def test_missing_context_conditions(condition: dict[str, object], expected: bool) -> None:
+    report = analyze_policy(json.dumps({"Statement": {
+        "Effect": "Allow",
+        "Action": "bedrock:InvokeModel",
+        "Resource": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
+        "Condition": condition,
+    }}))
+    assert {finding.id for finding in report.findings} == ({"PL006"} if expected else set())
+
+
+@pytest.mark.parametrize(("effect", "action", "resource", "expected_id"), [
+    ("Allow", "bedrock:InvokeModel", "*", "PL007"),
+    ("Allow", "Bedrock:InvokeModel*", "arn:aws:bedrock:*:123456789012:inference-profile/*", "PL007"),
+    ("Allow", "bedrock:InvokeModelWithResponseStream", "*", "PL007"),
+    ("Allow", "bedrock:InvokeModel", "arn:aws:bedrock:*::foundation-model/amazon.nova-*", None),
+    ("Allow", "bedrock:InvokeModel", "arn:aws:bedrock:us-east-1:123456789012:project/*", None),
+    ("Allow", "bedrock:ListFoundationModels", "*", None),
+    ("Deny", "bedrock:InvokeModel", "*", None),
+    ("Allow", "sagemaker:CreateTrainingJob", "*", "PL008"),
+    ("Allow", "sagemaker:CreateTrainingJo?", "arn:aws:sagemaker:us-east-1:123456789012:training-job/*", "PL008"),
+    ("Allow", "sagemaker:CreateTrainingJob", "arn:aws:sagemaker:us-east-1:123456789012:training-job/demo-*", None),
+    ("Allow", "sagemaker:DescribeTrainingJob", "*", None),
+    ("Deny", "sagemaker:CreateTrainingJob", "*", None),
+])
+def test_workload_resource_scope(
+    effect: str, action: str, resource: str, expected_id: str | None,
+) -> None:
+    report = analyze_policy(json.dumps({"Statement": {
+        "Effect": effect,
+        "Action": [action],
+        "Resource": [resource],
+        "Condition": {"StringEquals": {"aws:SourceVpce": "vpce-0123456789abcdef0"}},
+    }}))
+    ids = {finding.id for finding in report.findings}
+    assert ids & {"PL007", "PL008"} == ({expected_id} if expected_id else set())
+    assert "PL006" not in ids
 
 
 @pytest.mark.parametrize("policy", [

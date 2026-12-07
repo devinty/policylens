@@ -76,7 +76,10 @@ def _validate_statement(raw: Any, index: int) -> tuple[Statement, str | None]:
         raise PolicyValidationError(f"Statement {index} Sid must be a string.")
     if "Condition" in raw and not isinstance(raw["Condition"], dict):
         raise PolicyValidationError(f"Statement {index} Condition must be an object.")
-    return Statement(actions, resources, action_field == "NotAction", resource_field == "NotResource"), sid
+    return Statement(
+        actions, resources, action_field == "NotAction", resource_field == "NotResource",
+        raw.get("Condition", {}),
+    ), sid
 
 
 def analyze_policy(policy_json: str | bytes) -> Report:

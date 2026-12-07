@@ -42,7 +42,7 @@ def test_pasted_policy_report(client: FlaskClient) -> None:
     assert b"Statement 2" in response.data
     assert b"PassAnyRole" in response.data
     assert b"Least-privilege fix" in response.data
-    for rule_id in ("PL001", "PL002", "PL003", "PL004", "PL005"):
+    for rule_id in ("PL001", "PL002", "PL003", "PL004", "PL005", "PL006", "PL007", "PL008"):
         assert rule_id.encode() in response.data
     assert b"123456789012" not in response.data
 

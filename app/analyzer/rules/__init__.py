@@ -1,7 +1,9 @@
 """Statement-level rules for AWS IAM policy review."""
 
+import re
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
+from ipaddress import ip_network
 from typing import Literal
 
 Severity = Literal["Critical", "High", "Medium", "Low"]
@@ -13,6 +15,7 @@ class Statement:
     resources: tuple[str, ...]
     excludes_actions: bool
     excludes_resources: bool
+    conditions: dict[str, object]
 
     def allows_action(self, action: str) -> bool:
         """Check whether an explicit Action pattern covers the named action."""
@@ -165,10 +168,126 @@ def unrestricted_secret_or_decrypt(statement: Statement) -> RuleMatch | None:
     return None
 
 
+BEDROCK_INFERENCE_ACTIONS = ("bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream")
+BEDROCK_TARGET_TYPES = (
+    "application-inference-profile",
+    "bedrock-marketplace-model-endpoint",
+    "custom-model-deployment",
+    "default-prompt-router",
+    "foundation-model",
+    "imported-model",
+    "inference-profile",
+    "prompt-router",
+    "provisioned-model",
+    "smart-router",
+    "system-tool",
+)
+ALL_BEDROCK_TARGETS = {"*", *(f"{kind}/*" for kind in BEDROCK_TARGET_TYPES)}
+TRAINING_ACTION = "sagemaker:CreateTrainingJob"
+SENSITIVE_ACTIONS = (
+    *IAM_PERMISSION_CHANGES,
+    *BEDROCK_INFERENCE_ACTIONS,
+    TRAINING_ACTION,
+    "iam:PassRole",
+    "secretsmanager:GetSecretValue",
+    "kms:Decrypt",
+    "s3:PutObject",
+    "s3:DeleteObject",
+    "s3:DeleteObjectVersion",
+)
+NETWORK_KEYS = {
+    "aws:sourcevpc": re.compile(r"vpc-[0-9a-f]{8}(?:[0-9a-f]{9})?"),
+    "aws:sourcevpce": re.compile(r"vpce-[0-9a-f]{8}(?:[0-9a-f]{9})?"),
+    "aws:sourcevpcarn": re.compile(
+        r"arn:aws[a-z-]*:ec2:[a-z0-9-]+:[0-9]{12}:vpc/vpc-[0-9a-f]{8}(?:[0-9a-f]{9})?"
+    ),
+}
+
+
+def _restricted_ip(value: str) -> bool:
+    try:
+        return ip_network(value, strict=False).prefixlen > 0
+    except ValueError:
+        return False
+
+
+def _has_context_guard(conditions: dict[str, object]) -> bool:
+    """Recognize positive MFA or network checks on an Allow statement."""
+    for operator, checks in conditions.items():
+        if not isinstance(checks, dict):
+            continue
+        for key, raw_value in checks.items():
+            key = key.lower()
+            values = raw_value if isinstance(raw_value, list) else [raw_value]
+            if not values:
+                continue
+            if operator == "Bool" and key == "aws:multifactorauthpresent":
+                if all(value is True or value == "true" for value in values):
+                    return True
+            if operator == "IpAddress" and key == "aws:sourceip":
+                if all(isinstance(value, str) and _restricted_ip(value) for value in values):
+                    return True
+            network_operator = "ArnEquals" if key == "aws:sourcevpcarn" else "StringEquals"
+            if operator == network_operator and key in NETWORK_KEYS:
+                if all(isinstance(value, str) and NETWORK_KEYS[key].fullmatch(value) for value in values):
+                    return True
+    return False
+
+
+def missing_context_conditions(statement: Statement) -> RuleMatch | None:
+    """Flag sensitive grants without a recognized MFA or source network check."""
+    if not any(statement.allows_action(action) for action in SENSITIVE_ACTIONS):
+        return None
+    if _has_context_guard(statement.conditions):
+        return None
+    return RuleMatch(
+        "PL006", "Sensitive access lacks an MFA or network condition", "Medium",
+        "This statement has no recognized MFA or source network check for sensitive actions.",
+        "For human access, enforce MFA through the identity provider or require "
+        "aws:MultiFactorAuthPresent where supported. For workload calls, scope access "
+        "to approved source IP ranges, VPCs, or VPC endpoints where supported.",
+    )
+
+
+def unscoped_bedrock_invocation(statement: Statement) -> RuleMatch | None:
+    """Flag inference grants covering every resource or an entire Bedrock resource type."""
+    all_targets = statement.all_resources or any(
+        resource_id in ALL_BEDROCK_TARGETS for resource_id in statement.resource_ids("bedrock")
+    )
+    if all_targets and any(statement.allows_action(action) for action in BEDROCK_INFERENCE_ACTIONS):
+        return RuleMatch(
+            "PL007", "Unscoped Bedrock model invocation", "High",
+            "Broad invocation rights can permit use of unapproved inference targets "
+            "and incur unexpected charges.",
+            "List approved model or inference-profile ARNs, plus the project and backing "
+            "model ARNs required by the inference path.",
+        )
+    return None
+
+
+def unscoped_training_job_creation(statement: Statement) -> RuleMatch | None:
+    """Flag SageMaker training job creation without a job name boundary."""
+    all_jobs = statement.all_resources or any(
+        resource_id in ("*", "training-job/*")
+        for resource_id in statement.resource_ids("sagemaker")
+    )
+    if all_jobs and statement.allows_action(TRAINING_ACTION):
+        return RuleMatch(
+            "PL008", "Unscoped SageMaker training job creation", "High",
+            "Broad create permissions allow jobs outside the intended project or workload.",
+            "Scope CreateTrainingJob to approved training-job ARNs or a project-specific "
+            "job name prefix. Restrict iam:PassRole separately to the job's execution role.",
+        )
+    return None
+
+
 RULES = (
     wildcard_permissions,
     unrestricted_pass_role,
     privilege_escalation_permissions,
     broad_s3_access,
     unrestricted_secret_or_decrypt,
+    missing_context_conditions,
+    unscoped_bedrock_invocation,
+    unscoped_training_job_creation,
 )

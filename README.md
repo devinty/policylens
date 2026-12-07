@@ -14,7 +14,7 @@ python -m flask --app app run
 ```
 
 Open `http://127.0.0.1:5000`. Paste an IAM permissions policy or upload a UTF-8
-JSON file up to 64 KiB. Use `tests/fixtures/bad-policy.json` to see all five
+JSON file up to 64 KiB. Use `tests/fixtures/bad-policy.json` to see all eight
 rules in the report. Tailwind loads from its Play CDN for the local demo.
 
 ## Analyzer
@@ -23,13 +23,19 @@ Call `app.analyzer.engine.analyze_policy` with UTF-8 JSON text or bytes. The
 limit is 64 KiB. Invalid input raises `PolicyValidationError`. Each finding
 references the zero-based statement index and optional IAM `Sid`.
 
-The five rules flag wildcard or exclusion-based permissions, wildcard
+The rules flag wildcard or exclusion-based permissions, wildcard
 `iam:PassRole` resources, IAM permission or credential changes, broad S3
-access, and unrestricted secret reads or KMS decryption. The score adds
+access, unrestricted secret reads or KMS decryption, missing request conditions
+on sensitive actions, unscoped Bedrock inference, and unscoped SageMaker
+training job creation. The score adds
 40 per Critical, 20 per High, 10 per Medium, and 5 per Low finding, up to 100.
 
-The analyzer reviews individual Allow statements. It leaves conditions,
-explicit denies, and other policy layers out of effective-access evaluation.
+The analyzer reviews individual Allow statements. The missing-condition rule
+looks for a positive MFA, source IP, VPC, or VPC endpoint check on selected
+sensitive actions. It treats either MFA or a source network check as a guard.
+It does not verify effective access across conditions, explicit denies, identity
+providers, or other policy layers. The Bedrock and SageMaker scope rules review
+explicit resource patterns independently of conditions.
 It flags `NotAction` and `NotResource` without expanding their complements.
 Some AWS actions require a wildcard resource, so review those findings
 against the action's supported resource types.
