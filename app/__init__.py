@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from flask import Flask
 
 from .analyzer.engine import MAX_POLICY_BYTES
+from .demo import load_demo_policies
 from .llm.explain import Explainer
 from .routes import policies
 
@@ -18,6 +19,7 @@ def create_app() -> Flask:
         MAX_FORM_MEMORY_SIZE=MAX_POLICY_BYTES + 16 * 1024,
         MAX_FORM_PARTS=8,
         LLM_EXPLAINER=Explainer.from_env(),
+        DEMO_POLICIES=load_demo_policies(),
     )
     app.register_blueprint(policies)
     return app

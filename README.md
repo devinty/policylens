@@ -27,9 +27,10 @@ python -m pip install -r requirements.txt
 python -m flask --app app run
 ```
 
-Open `http://127.0.0.1:5000` and upload `tests/fixtures/bad-policy.json` to see
-all eight rules. Use `tests/fixtures/good-policy.json` to see a zero-finding
-report. Both fixtures use synthetic data. Use **Download Markdown** or
+Open `http://127.0.0.1:5000` and choose **Load demo policy** to select one of
+15 synthetic policies. Each demo explains its main flaw before you run the
+analysis. Upload `tests/fixtures/bad-policy.json` to see all eight rules or use
+`tests/fixtures/good-policy.json` for a zero-finding report. Use **Download Markdown** or
 **Download PDF** on the results page. Markdown preserves Unicode. PDF uses
 built-in fonts and replaces unsupported glyphs.
 

@@ -10,6 +10,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt \
     && groupadd --gid 10001 policylens \
     && useradd --uid 10001 --gid 10001 --create-home policylens
 COPY app/ ./app/
+COPY tests/fixtures/demo/ ./tests/fixtures/demo/
 
 USER policylens
 EXPOSE 10000

@@ -10,6 +10,17 @@
     {% if error %}
     <p role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900">{{ error }}</p>
     {% endif %}
+    <div id="demo-picker" hidden class="rounded-lg border border-sky-200 bg-sky-50 p-4">
+      <label for="demo-policy" class="block text-sm font-semibold text-slate-900">Load demo policy</label>
+      <select id="demo-policy" aria-describedby="demo-description"
+              class="mt-2 block w-full rounded-md border border-sky-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-700">
+        <option value="">Choose a synthetic example</option>
+        {% for slug, demo in config.DEMO_POLICIES.items() %}
+        <option value="{{ slug }}">{{ demo.title }}</option>
+        {% endfor %}
+      </select>
+      <p id="demo-description" aria-live="polite" class="mt-2 text-sm leading-relaxed text-slate-700 empty:hidden"></p>
+    </div>
     <div>
       <label for="policy" class="block text-sm font-semibold">Paste policy JSON</label>
       <textarea id="policy" name="policy" rows="10" spellcheck="false" autocomplete="off"
@@ -31,4 +42,6 @@
   <p class="mt-2 text-sm text-slate-600">AI explanations send rule IDs, titles, severities, and counts to the configured provider.</p>
   {% endif %}
 </section>
+<script id="demo-policies" type="application/json">{{ config.DEMO_POLICIES | tojson }}</script>
+<script src="{{ url_for('static', filename='demo.js') }}" defer></script>
 {% endblock %}

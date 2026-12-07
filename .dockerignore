@@ -3,6 +3,10 @@
 !requirements.txt
 !app/
 !app/**
+!tests/
+!tests/fixtures/
+!tests/fixtures/demo/
+!tests/fixtures/demo/*.json
 **/__pycache__/
 **/*.py[cod]
 **/.env

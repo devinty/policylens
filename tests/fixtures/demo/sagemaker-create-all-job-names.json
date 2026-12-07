@@ -1,0 +1,16 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateTrainingJobsAcrossProjects",
+      "Effect": "Allow",
+      "Action": "sagemaker:CreateTrainingJob",
+      "Resource": "arn:aws:sagemaker:us-east-1:123456789012:training-job/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:SourceVpc": "vpc-0123456789abcdef0"
+        }
+      }
+    }
+  ]
+}
