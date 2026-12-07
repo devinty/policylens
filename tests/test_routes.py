@@ -1,12 +1,14 @@
 import io
 import json
+import re
+from html import unescape
 from pathlib import Path
 
 import pytest
 from flask.testing import FlaskClient
 
 from app import create_app
-from app.analyzer.engine import MAX_POLICY_BYTES
+from app.analyzer.engine import MAX_POLICY_BYTES, analyze_policy
 
 FIXTURES = Path(__file__).with_name("fixtures")
 
@@ -29,9 +31,10 @@ def test_form(client: FlaskClient) -> None:
 
 
 def test_pasted_policy_report(client: FlaskClient) -> None:
+    policy = (FIXTURES / "bad-policy.json").read_text(encoding="utf-8")
     response = client.post(
         "/analyze",
-        data={"policy": (FIXTURES / "bad-policy.json").read_text(encoding="utf-8")},
+        data={"policy": policy},
         content_type="multipart/form-data",
     )
     assert response.status_code == 200
@@ -44,7 +47,11 @@ def test_pasted_policy_report(client: FlaskClient) -> None:
     assert b"Least-privilege fix" in response.data
     for rule_id in ("PL001", "PL002", "PL003", "PL004", "PL005", "PL006", "PL007", "PL008"):
         assert rule_id.encode() in response.data
-    assert b"123456789012" not in response.data
+    assert b"arn:aws:iam::123456789012:user/demo-trainer" not in response.data
+    rendered = re.findall(r"<code>(.*?)</code>", response.get_data(as_text=True), re.DOTALL)
+    assert [unescape(example) for example in rendered] == [
+        finding.fix_snippet for finding in analyze_policy(policy).findings
+    ]
 
 
 def test_uploaded_policy_at_size_limit(client: FlaskClient) -> None:

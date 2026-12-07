@@ -8,6 +8,7 @@ from typing import Any
 from .rules import RULES, Severity, Statement
 
 MAX_POLICY_BYTES = 64 * 1024
+MAX_RISK_SCORE = 100
 RISK_WEIGHTS: dict[Severity, int] = {"Critical": 40, "High": 20, "Medium": 10, "Low": 5}
 ACTION_PATTERN = re.compile(r"(?:\*|[a-z0-9-]+:[a-z0-9*?]+)", re.ASCII)
 
@@ -25,6 +26,7 @@ class Finding:
     statement_sid: str | None
     why_it_matters: str
     fix: str
+    fix_snippet: str
 
 
 @dataclass(frozen=True)
@@ -111,8 +113,11 @@ def analyze_policy(policy_json: str | bytes) -> Report:
         for rule in RULES:
             match = rule(statement)
             if match:
-                findings.append(Finding(match.id, match.title, match.severity, index, sid,
-                                        match.why_it_matters, match.fix))
+                findings.append(Finding(
+                    match.id, match.title, match.severity, index, sid,
+                    match.why_it_matters, match.fix, match.fix_snippet,
+                ))
                 summary[match.severity] += 1
-    score = min(100, sum(summary[severity] * weight for severity, weight in RISK_WEIGHTS.items()))
+    weighted_total = sum(count * RISK_WEIGHTS[severity] for severity, count in summary.items())
+    score = min(MAX_RISK_SCORE, weighted_total)
     return Report(tuple(findings), score, summary)

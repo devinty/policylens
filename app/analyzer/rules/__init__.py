@@ -1,5 +1,6 @@
 """Statement-level rules for AWS IAM policy review."""
 
+import json
 import re
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
@@ -42,6 +43,26 @@ class RuleMatch:
     severity: Severity
     why_it_matters: str
     fix: str
+    fix_snippet: str
+
+
+def _allow(
+    action: str | list[str], resource: str, condition: dict[str, dict[str, str]] | None = None,
+) -> dict[str, object]:
+    statement: dict[str, object] = {"Effect": "Allow", "Action": action, "Resource": resource}
+    if condition is not None:
+        statement["Condition"] = condition
+    return statement
+
+
+def _policy_example(*statements: dict[str, object]) -> str:
+    return json.dumps({"Version": "2012-10-17", "Statement": statements}, indent=2)
+
+
+EXAMPLE_TRAINING_ROLE = "arn:aws:iam::123456789012:role/demo-training"
+EXAMPLE_TRAINING_BUCKET = "arn:aws:s3:::policylens-example-data"
+EXAMPLE_SECRET = "arn:aws:secretsmanager:us-east-1:123456789012:secret:demo-training-AbCdEf"
+EXAMPLE_KMS_KEY = "arn:aws:kms:us-east-1:123456789012:key/11111111-2222-4333-8444-555555555555"
 
 
 def wildcard_permissions(statement: Statement) -> RuleMatch | None:
@@ -66,6 +87,7 @@ def wildcard_permissions(statement: Statement) -> RuleMatch | None:
         "Patterns and exclusions can cover actions or resources beyond the workload's needs.",
         "List required actions and resource ARNs. Separate actions that require a wildcard "
         "resource and restrict them with supported conditions where possible.",
+        _policy_example(_allow("s3:GetObject", f"{EXAMPLE_TRAINING_BUCKET}/training/sample.csv")),
     )
 
 
@@ -77,6 +99,9 @@ def unrestricted_pass_role(statement: Statement) -> RuleMatch | None:
             "A workload with service configuration permissions may pass a more privileged role.",
             "List the workload's execution role ARNs and restrict iam:PassedToService "
             "to the intended service.",
+            _policy_example(_allow("iam:PassRole", EXAMPLE_TRAINING_ROLE, {
+                "StringEquals": {"iam:PassedToService": "sagemaker.amazonaws.com"},
+            })),
         )
     return None
 
@@ -105,8 +130,10 @@ def privilege_escalation_permissions(statement: Statement) -> RuleMatch | None:
         return RuleMatch(
             "PL003", "IAM privilege escalation permissions", "High",
             f"These actions can change access or credentials: {', '.join(matched)}.",
-            "Remove these actions from workload roles. If needed for administration, "
-            "use a dedicated admin role scoped to approved IAM resources.",
+            "Remove these actions from workload roles. Keep the example read-only grant only "
+            "if the workload needs to inspect its execution role. Use a separate, scoped "
+            "admin role for policy changes.",
+            _policy_example(_allow("iam:GetRole", EXAMPLE_TRAINING_ROLE)),
         )
     return None
 
@@ -139,6 +166,12 @@ def broad_s3_access(statement: Statement) -> RuleMatch | None:
             "or allow unwanted changes.",
             "List the required S3 actions and name the training or model bucket ARNs. "
             "Limit object access to the required prefixes and use s3:prefix for listing.",
+            _policy_example(
+                _allow("s3:ListBucket", EXAMPLE_TRAINING_BUCKET, {
+                    "StringLike": {"s3:prefix": "training/*"},
+                }),
+                _allow("s3:GetObject", f"{EXAMPLE_TRAINING_BUCKET}/training/*"),
+            ),
         )
     return None
 
@@ -148,9 +181,10 @@ def unrestricted_secret_or_decrypt(statement: Statement) -> RuleMatch | None:
     if statement.excludes_resources:
         return None
     matched = []
-    for action, service, resource_type in (
-        ("secretsmanager:GetSecretValue", "secretsmanager", "secret:*"),
-        ("kms:Decrypt", "kms", "key/*"),
+    replacements = []
+    for action, service, resource_type, example_arn in (
+        ("secretsmanager:GetSecretValue", "secretsmanager", "secret:*", EXAMPLE_SECRET),
+        ("kms:Decrypt", "kms", "key/*", EXAMPLE_KMS_KEY),
     ):
         if not statement.allows_action(action):
             continue
@@ -158,12 +192,14 @@ def unrestricted_secret_or_decrypt(statement: Statement) -> RuleMatch | None:
             resource_id in ("*", resource_type) for resource_id in statement.resource_ids(service)
         ):
             matched.append(action)
+            replacements.append(_allow(action, example_arn))
     if matched:
         return RuleMatch(
             "PL005", "Unrestricted secret reads or decryption", "High",
             f"These actions can expose credentials or plaintext: {', '.join(matched)}.",
             "Scope GetSecretValue to required secret ARNs and Decrypt to required KMS key "
             "ARNs. Where supported, restrict KMS use to the expected service or encryption context.",
+            _policy_example(*replacements),
         )
     return None
 
@@ -245,7 +281,11 @@ def missing_context_conditions(statement: Statement) -> RuleMatch | None:
         "This statement has no recognized MFA or source network check for sensitive actions.",
         "For human access, enforce MFA through the identity provider or require "
         "aws:MultiFactorAuthPresent where supported. For workload calls, scope access "
-        "to approved source IP ranges, VPCs, or VPC endpoints where supported.",
+        "to approved source IP ranges, VPCs, or VPC endpoints where supported. "
+        "The example restricts a direct KMS call to a VPC endpoint.",
+        _policy_example(_allow("kms:Decrypt", EXAMPLE_KMS_KEY, {
+            "StringEquals": {"aws:SourceVpce": "vpce-0123456789abcdef0"},
+        })),
     )
 
 
@@ -254,13 +294,17 @@ def unscoped_bedrock_invocation(statement: Statement) -> RuleMatch | None:
     all_targets = statement.all_resources or any(
         resource_id in ALL_BEDROCK_TARGETS for resource_id in statement.resource_ids("bedrock")
     )
-    if all_targets and any(statement.allows_action(action) for action in BEDROCK_INFERENCE_ACTIONS):
+    matched = [action for action in BEDROCK_INFERENCE_ACTIONS if statement.allows_action(action)]
+    if all_targets and matched:
         return RuleMatch(
             "PL007", "Unscoped Bedrock model invocation", "High",
             "Broad invocation rights can permit use of unapproved inference targets "
             "and incur unexpected charges.",
             "List approved model or inference-profile ARNs, plus the project and backing "
             "model ARNs required by the inference path.",
+            _policy_example(_allow(
+                matched, "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0",
+            )),
         )
     return None
 
@@ -277,6 +321,9 @@ def unscoped_training_job_creation(statement: Statement) -> RuleMatch | None:
             "Broad create permissions allow jobs outside the intended project or workload.",
             "Scope CreateTrainingJob to approved training-job ARNs or a project-specific "
             "job name prefix. Restrict iam:PassRole separately to the job's execution role.",
+            _policy_example(_allow(
+                TRAINING_ACTION, "arn:aws:sagemaker:us-east-1:123456789012:training-job/demo-project-*",
+            )),
         )
     return None
 

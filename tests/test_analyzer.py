@@ -31,6 +31,11 @@ def test_rules(rule_id: str, index: int, sid: str, severity: str) -> None:
     assert finding.statement_sid == sid
     assert finding.severity == severity
     assert finding.title and finding.why_it_matters and finding.fix
+    example = json.loads(finding.fix_snippet)
+    assert example["Version"] == "2012-10-17"
+    assert all(statement["Resource"] != "*" for statement in example["Statement"])
+    repaired = analyze_policy(finding.fix_snippet)
+    assert all(item.id != rule_id for item in repaired.findings)
     assert all(finding.id != rule_id for finding in good.findings)
 
 
@@ -44,6 +49,35 @@ def test_scores_and_summary() -> None:
     assert good.risk_score == 0
     assert good.findings == ()
     assert sum(good.severity_summary.values()) == 0
+
+
+@pytest.mark.parametrize(("count", "expected"), [(1, 10), (9, 90), (10, 100), (11, 100)])
+def test_risk_score_counts_each_finding_and_caps(count: int, expected: int) -> None:
+    policy = {"Statement": [
+        {"Effect": "Allow", "Action": "s3:ListAllMyBuckets", "Resource": "*"}
+        for _ in range(count)
+    ]}
+    report = analyze_policy(json.dumps(policy))
+    assert report.severity_summary == {"Critical": 0, "High": 0, "Medium": count, "Low": 0}
+    assert len(report.findings) == count
+    assert report.risk_score == expected
+
+
+@pytest.mark.parametrize(("rule_id", "action"), [
+    ("PL005", "secretsmanager:GetSecretValue"),
+    ("PL005", "kms:Decrypt"),
+    ("PL007", "bedrock:InvokeModel"),
+    ("PL007", "bedrock:InvokeModelWithResponseStream"),
+])
+def test_remediation_snippet_keeps_only_matching_action(rule_id: str, action: str) -> None:
+    report = analyze_policy(json.dumps({
+        "Statement": {"Effect": "Allow", "Action": action, "Resource": "*"},
+    }))
+    finding = next(finding for finding in report.findings if finding.id == rule_id)
+    example = json.loads(finding.fix_snippet)
+    assert len(example["Statement"]) == 1
+    grant = example["Statement"][0]["Action"]
+    assert grant in (action, [action])
 
 
 @pytest.mark.parametrize(

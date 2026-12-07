@@ -27,8 +27,7 @@ The rules flag wildcard or exclusion-based permissions, wildcard
 `iam:PassRole` resources, IAM permission or credential changes, broad S3
 access, unrestricted secret reads or KMS decryption, missing request conditions
 on sensitive actions, unscoped Bedrock inference, and unscoped SageMaker
-training job creation. The score adds
-40 per Critical, 20 per High, 10 per Medium, and 5 per Low finding, up to 100.
+training job creation.
 
 The analyzer reviews individual Allow statements. The missing-condition rule
 looks for a positive MFA, source IP, VPC, or VPC endpoint check on selected
@@ -39,5 +38,18 @@ explicit resource patterns independently of conditions.
 It flags `NotAction` and `NotResource` without expanding their complements.
 Some AWS actions require a wildcard resource, so review those findings
 against the action's supported resource types.
+
+### Risk score
+
+`score = min(100, 40 × Critical + 20 × High + 10 × Medium + 5 × Low)`
+
+Each severity count is the number of findings at that level. A rule can add one
+finding per statement, and different rules can flag the same statement. For
+example, one High and two Low findings score 30. Zero findings score 0, and the
+score caps at 100 even if more findings remain. This is a triage score.
+
+Every finding includes a `fix_snippet` with an example IAM policy in JSON. The
+examples use fake account IDs and sample resources. Adapt the example to the
+affected statement and preserve any existing restrictions before applying it.
 
 Run the tests with `python -m pytest -q` from an activated virtual environment.
