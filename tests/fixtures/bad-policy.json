@@ -1,0 +1,28 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "FullAccess", "Effect": "Allow", "Action": "*", "Resource": "*"},
+    {"Sid": "PassAnyRole", "Effect": "Allow", "Action": "iam:PassRole", "Resource": "*"},
+    {
+      "Sid": "EditPermissions",
+      "Effect": "Allow",
+      "Action": ["iam:CreatePolicyVersion", "iam:AttachUserPolicy"],
+      "Resource": [
+        "arn:aws:iam::123456789012:policy/demo-training",
+        "arn:aws:iam::123456789012:user/demo-trainer"
+      ]
+    },
+    {
+      "Sid": "ReadWriteAllData",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::*/*"
+    },
+    {
+      "Sid": "ReadAnySecretOrDecrypt",
+      "Effect": "Allow",
+      "Action": ["secretsmanager:GetSecretValue", "kms:Decrypt"],
+      "Resource": ["*"]
+    }
+  ]
+}

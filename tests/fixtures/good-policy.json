@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UseTrainingJob",
+      "Effect": "Allow",
+      "Action": "sagemaker:DescribeTrainingJob",
+      "Resource": "arn:aws:sagemaker:us-east-1:123456789012:training-job/demo-training"
+    },
+    {
+      "Sid": "PassTrainingRole",
+      "Effect": "Allow",
+      "Action": ["iam:PassRole"],
+      "Resource": "arn:aws:iam::123456789012:role/demo-training",
+      "Condition": {"StringEquals": {"iam:PassedToService": "sagemaker.amazonaws.com"}}
+    },
+    {
+      "Sid": "ReadTrainingRole",
+      "Effect": "Allow",
+      "Action": "iam:GetRole",
+      "Resource": "arn:aws:iam::123456789012:role/demo-training"
+    },
+    {
+      "Sid": "ReadTrainingData",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": ["arn:aws:s3:::policylens-example-data/training/sample.csv"]
+    },
+    {
+      "Sid": "ReadTrainingSecret",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:us-east-1:123456789012:secret:demo-training-AbCdEf"
+    },
+    {
+      "Sid": "DecryptTrainingData",
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "arn:aws:kms:us-east-1:123456789012:key/11111111-2222-4333-8444-555555555555"
+    }
+  ]
+}

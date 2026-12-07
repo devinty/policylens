@@ -1,0 +1,115 @@
+"""Validate policy JSON and generate deterministic findings."""
+
+import json
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from .rules import RULES, Severity, Statement
+
+MAX_POLICY_BYTES = 64 * 1024
+RISK_WEIGHTS: dict[Severity, int] = {"Critical": 40, "High": 20, "Medium": 10, "Low": 5}
+ACTION_PATTERN = re.compile(r"(?:\*|[a-z0-9-]+:[a-z0-9*?]+)", re.ASCII)
+
+
+class PolicyValidationError(ValueError):
+    """The supplied policy cannot be analyzed."""
+
+
+@dataclass(frozen=True)
+class Finding:
+    id: str
+    title: str
+    severity: Severity
+    statement_index: int
+    statement_sid: str | None
+    why_it_matters: str
+    fix: str
+
+
+@dataclass(frozen=True)
+class Report:
+    findings: tuple[Finding, ...]
+    risk_score: int
+    severity_summary: dict[Severity, int]
+
+
+def _unique_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    members: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in members:
+            raise PolicyValidationError("Policy JSON contains a duplicate member.")
+        members[key] = value
+    return members
+
+
+def _reject_constant(_: str) -> None:
+    raise PolicyValidationError("Policy must be valid JSON.")
+
+
+def _string_list(value: Any, field: str, index: int) -> tuple[str, ...]:
+    values = [value] if isinstance(value, str) else value
+    if not isinstance(values, list) or not values or any(
+        not isinstance(item, str) or not item.strip() for item in values
+    ):
+        raise PolicyValidationError(
+            f"Statement {index} {field} must contain one or more non-empty strings."
+        )
+    return tuple(values)
+
+
+def _validate_statement(raw: Any, index: int) -> tuple[Statement, str | None]:
+    if not isinstance(raw, dict) or raw.get("Effect") not in ("Allow", "Deny"):
+        raise PolicyValidationError(f"Statement {index} must have Effect Allow or Deny.")
+    if ("Action" in raw) == ("NotAction" in raw):
+        raise PolicyValidationError(f"Statement {index} must have exactly one action field.")
+    if ("Resource" in raw) == ("NotResource" in raw):
+        raise PolicyValidationError(f"Statement {index} must have exactly one resource field.")
+    action_field = "NotAction" if "NotAction" in raw else "Action"
+    resource_field = "NotResource" if "NotResource" in raw else "Resource"
+    actions = tuple(action.lower() for action in _string_list(raw[action_field], action_field, index))
+    if any(not ACTION_PATTERN.fullmatch(action) for action in actions):
+        raise PolicyValidationError(f"Statement {index} contains an invalid action pattern.")
+    resources = _string_list(raw[resource_field], resource_field, index)
+    sid = raw.get("Sid")
+    if "Sid" in raw and not isinstance(sid, str):
+        raise PolicyValidationError(f"Statement {index} Sid must be a string.")
+    if "Condition" in raw and not isinstance(raw["Condition"], dict):
+        raise PolicyValidationError(f"Statement {index} Condition must be an object.")
+    return Statement(actions, resources, action_field == "NotAction", resource_field == "NotResource"), sid
+
+
+def analyze_policy(policy_json: str | bytes) -> Report:
+    """Review the Allow statements in a JSON permissions policy up to 64 KiB."""
+    try:
+        data = policy_json.encode("utf-8") if isinstance(policy_json, str) else policy_json
+        if len(data) > MAX_POLICY_BYTES:
+            raise PolicyValidationError("Policy exceeds the 64 KiB limit.")
+        policy = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_members,
+                            parse_constant=_reject_constant)
+    except PolicyValidationError:
+        raise
+    except (ValueError, RecursionError):
+        raise PolicyValidationError("Policy must be valid UTF-8 JSON.") from None
+    if not isinstance(policy, dict):
+        raise PolicyValidationError("Policy must be a JSON object.")
+    raw_statements = policy.get("Statement")
+    if isinstance(raw_statements, dict):
+        raw_statements = [raw_statements]
+    if not isinstance(raw_statements, list) or not raw_statements:
+        raise PolicyValidationError("Policy must contain at least one statement.")
+
+    findings: list[Finding] = []
+    summary = dict.fromkeys(RISK_WEIGHTS, 0)
+    for index, raw in enumerate(raw_statements):
+        statement, sid = _validate_statement(raw, index)
+        if raw["Effect"] == "Deny":
+            continue
+        for rule in RULES:
+            match = rule(statement)
+            if match:
+                findings.append(Finding(match.id, match.title, match.severity, index, sid,
+                                        match.why_it_matters, match.fix))
+                summary[match.severity] += 1
+    score = min(100, sum(summary[severity] * weight for severity, weight in RISK_WEIGHTS.items()))
+    return Report(tuple(findings), score, summary)

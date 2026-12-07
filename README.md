@@ -1,6 +1,6 @@
 # PolicyLens
 
-PolicyLens is an AWS IAM policy risk analyzer for AI and ML workloads. This repository currently contains the project scaffold.
+PolicyLens is an AWS IAM policy risk analyzer for AI and ML workloads.
 
 ## Local setup
 
@@ -12,4 +12,21 @@ source .venv/bin/activate.fish
 python -m pip install -r requirements.txt
 ```
 
-The deterministic analyzer will run without LLM credentials. See `.env.example` for optional provider settings.
+## Analyzer
+
+Call `app.analyzer.engine.analyze_policy` with UTF-8 JSON text or bytes. The
+limit is 64 KiB. Invalid input raises `PolicyValidationError`. Each finding
+references the zero-based statement index and optional IAM `Sid`.
+
+The five rules flag wildcard or exclusion-based permissions, wildcard
+`iam:PassRole` resources, IAM permission or credential changes, broad S3
+access, and unrestricted secret reads or KMS decryption. The score adds
+40 per Critical, 20 per High, 10 per Medium, and 5 per Low finding, up to 100.
+
+The analyzer reviews individual Allow statements. It leaves conditions,
+explicit denies, and other policy layers out of effective-access evaluation.
+It flags `NotAction` and `NotResource` without expanding their complements.
+Some AWS actions require a wildcard resource, so review those findings
+against the action's supported resource types.
+
+Run the tests with `python -m pytest -q` from an activated virtual environment.
