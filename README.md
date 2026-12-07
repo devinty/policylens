@@ -17,6 +17,12 @@ Open `http://127.0.0.1:5000`. Paste an IAM permissions policy or upload a UTF-8
 JSON file up to 64 KiB. Use `tests/fixtures/bad-policy.json` to see all eight
 rules in the report. Tailwind loads from its Play CDN for the local demo.
 
+Use **Download Markdown** or **Download PDF** on the results page. Both
+downloads include the score, findings, remediation examples, and AI explanation
+when available. PolicyLens generates downloads in memory. Markdown preserves
+Unicode, and PDF uses built-in fonts with replacement characters for unsupported
+glyphs.
+
 ## Analyzer
 
 Call `app.analyzer.engine.analyze_policy` with UTF-8 JSON text or bytes. The

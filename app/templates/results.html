@@ -9,7 +9,14 @@
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-4">
   <h1 class="text-3xl font-semibold tracking-tight sm:text-5xl">Policy risk report</h1>
-  <a href="{{ url_for('policies.index') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:border-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Analyze another policy</a>
+  <div class="flex flex-wrap items-center gap-2">
+    <a href="{{ url_for('policies.index') }}" class="rounded-lg px-3 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Analyze another policy</a>
+    <form action="{{ url_for('policies.export_report') }}" method="post" enctype="multipart/form-data" class="flex flex-wrap gap-2">
+      <textarea name="report" hidden>{{ export_markdown }}</textarea>
+      <button type="submit" name="format" value="md" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:border-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Download Markdown</button>
+      <button type="submit" name="format" value="pdf" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:border-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Download PDF</button>
+    </form>
+  </div>
 </div>
 <section aria-labelledby="risk-score" class="mt-8 grid gap-5 rounded-2xl bg-slate-950 p-6 text-white sm:grid-cols-[1fr_2fr]">
   <div>

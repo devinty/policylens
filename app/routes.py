@@ -1,12 +1,14 @@
 """Accept policy submissions and render their reports."""
 
-from flask import Blueprint, Response, current_app, make_response, render_template, request
+from flask import Blueprint, Response, abort, current_app, make_response, render_template, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .analyzer.engine import MAX_POLICY_BYTES, PolicyValidationError, analyze_policy
+from .exports import markdown_report, pdf_report
 from .llm.explain import Explainer
 
 policies = Blueprint("policies", __name__)
+MAX_EXPORT_BYTES = 16 * 1024 * 1024
 
 
 @policies.after_request
@@ -56,4 +58,27 @@ def analyze() -> Response | str:
         explanation=explanation,
         explanation_unavailable=explanation_requested and explanation is None,
         finding_titles=titles,
+        export_markdown=markdown_report(report, explanation),
     )
+
+
+@policies.post("/export")
+def export_report() -> Response:
+    """Download the report submitted by the results page without retaining it."""
+    request.max_content_length = MAX_EXPORT_BYTES
+    request.max_form_memory_size = MAX_EXPORT_BYTES
+    try:
+        export_format = request.form.get("format")
+        markdown = request.form.get("report", "").replace("\r\n", "\n")
+    except RequestEntityTooLarge:
+        return make_response("The report is too large to export.", 413)
+    if export_format not in ("md", "pdf") or not markdown.startswith("# PolicyLens risk report\n"):
+        abort(400, description="Submit a report and choose Markdown or PDF.")
+
+    if export_format == "pdf":
+        response = Response(pdf_report(markdown), mimetype="application/pdf")
+    else:
+        response = Response(markdown, mimetype="text/markdown")
+    response.headers.set("Content-Disposition", "attachment", filename=f"policylens-report.{export_format}")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
