@@ -1,0 +1,48 @@
+"""Accept policy submissions and render their reports."""
+
+from flask import Blueprint, Response, make_response, render_template, request
+from werkzeug.exceptions import RequestEntityTooLarge
+
+from .analyzer.engine import MAX_POLICY_BYTES, PolicyValidationError, analyze_policy
+
+policies = Blueprint("policies", __name__)
+
+
+@policies.after_request
+def prevent_caching(response: Response) -> Response:
+    """Keep reports out of browser and proxy caches."""
+    response.cache_control.no_store = True
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@policies.get("/")
+def index() -> str:
+    """Show the policy submission form."""
+    return render_template("index.html")
+
+
+@policies.errorhandler(RequestEntityTooLarge)
+def oversized_policy(_: RequestEntityTooLarge) -> Response:
+    """Return a form error for oversized requests or inputs."""
+    return make_response(render_template("index.html", error="Policy JSON must be 64 KiB or less."), 413)
+
+
+@policies.post("/analyze")
+def analyze() -> Response | str:
+    """Validate a single pasted or uploaded policy and render findings."""
+    pasted = request.form.getlist("policy")
+    uploads = request.files.getlist("policy_file")
+    text = pasted[0] if pasted else ""
+    upload = uploads[0] if uploads and uploads[0].filename else None
+    if len(pasted) > 1 or len(uploads) > 1 or bool(text.strip()) == (upload is not None):
+        return make_response(render_template("index.html", error="Paste JSON or upload one file."), 400)
+
+    data = upload.stream.read(MAX_POLICY_BYTES + 1) if upload is not None else text.encode("utf-8")
+    if len(data) > MAX_POLICY_BYTES:
+        raise RequestEntityTooLarge()
+    try:
+        report = analyze_policy(data)
+    except PolicyValidationError as error:
+        return make_response(render_template("index.html", error=str(error)), 400)
+    return render_template("results.html", report=report)

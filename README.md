@@ -10,7 +10,12 @@ Use Python 3.12 and run these commands from the repository root in fish.
 python3.12 -m venv .venv
 source .venv/bin/activate.fish
 python -m pip install -r requirements.txt
+python -m flask --app app run
 ```
+
+Open `http://127.0.0.1:5000`. Paste an IAM permissions policy or upload a UTF-8
+JSON file up to 64 KiB. Use `tests/fixtures/bad-policy.json` to see all five
+rules in the report. Tailwind loads from its Play CDN for the local demo.
 
 ## Analyzer
 
