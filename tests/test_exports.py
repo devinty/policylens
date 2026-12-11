@@ -35,9 +35,10 @@ def test_markdown_download_from_results(client: FlaskClient) -> None:
     assert markdown.startswith("# PolicyLens risk report\n\nRisk score: 100 / 100\n")
     for severity, count in report.severity_summary.items():
         assert f"- {severity}: {count}" in markdown
-    for finding in report.findings:
+    for group in report.finding_groups:
+        finding = group.finding
         assert f"### {finding.id} · {finding.title}" in markdown
-        assert f"Statement {finding.statement_index + 1}" in markdown
+        assert f"- Affected: {group.statement_label}" in markdown
         assert finding.why_it_matters in markdown
         assert finding.fix in markdown
         assert f"```json\n{finding.fix_snippet}\n```" in markdown

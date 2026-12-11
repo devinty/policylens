@@ -39,18 +39,25 @@ def markdown_report(report: Report, explanation: Explanation | None = None) -> s
     else:
         lines.extend(["", "The current rules found no issues in this policy."])
 
-    for finding in report.findings:
-        statement = f"Statement {finding.statement_index + 1}"
-        if finding.statement_sid:
+    for group in report.finding_groups:
+        finding = group.finding
+        statement = group.statement_label
+        if len(group.statement_numbers) == 1 and finding.statement_sid:
             statement += f" · {_markdown_text(finding.statement_sid)}"
         lines.extend([
             "", f"### {finding.id} · {finding.title}", "",
             f"- Severity: {finding.severity}",
-            f"- Affected statement: {statement}", "",
+            f"- Affected: {statement}", "",
             f"Why it matters: {finding.why_it_matters}", "",
             f"Least-privilege fix: {finding.fix}", "",
             "Example IAM policy:", "", "```json", finding.fix_snippet, "```",
         ])
+    if report.grouped_statement_sids:
+        lines.extend(["", "### Statement IDs", ""])
+        lines.extend(
+            f"- Statement {number} · {_markdown_text(sid)}"
+            for number, sid in report.grouped_statement_sids.items()
+        )
     return "\n".join(lines) + "\n"
 
 

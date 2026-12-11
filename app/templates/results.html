@@ -62,13 +62,14 @@
     <p id="finding-count" class="supporting" role="status"></p>
   </div>
   <ul id="finding-list" class="findings-list">
-    {% for finding in report.findings %}
-    <li class="card finding" data-severity="{{ finding.severity }}">
+    {% for group in report.finding_groups %}
+    {% set finding = group.finding %}
+    <li class="card finding" data-severity="{{ finding.severity }}" data-match-count="{{ group.statement_numbers | length }}">
       <div class="finding-header">
         <h3 class="finding-title">{{ finding.title }}</h3>
         <span class="badge {{ badge_styles[finding.severity] }}">{{ finding.severity }}</span>
       </div>
-      <p class="finding-meta">{{ finding.id }} · Statement {{ finding.statement_index + 1 }}{% if finding.statement_sid %} · {{ finding.statement_sid }}{% endif %}</p>
+      <p class="finding-meta">{{ finding.id }} · {{ group.statement_label }}{% if group.statement_numbers | length == 1 and finding.statement_sid %} · {{ finding.statement_sid }}{% endif %}</p>
       <p class="finding-copy">{{ finding.why_it_matters }}</p>
       <p class="finding-copy"><strong>Least-privilege fix.</strong> {{ finding.fix }}</p>
       <details class="example">
@@ -82,6 +83,16 @@
     </li>
     {% endfor %}
   </ul>
+  {% if report.grouped_statement_sids %}
+  <details class="example">
+    <summary class="example-summary">Statement IDs for grouped findings</summary>
+    <ul>
+      {% for number, sid in report.grouped_statement_sids.items() %}
+      <li class="finding-meta">Statement {{ number }} · {{ sid }}</li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
   <script src="{{ url_for('static', filename='report.js') }}" defer></script>
   {% else %}
   <p class="card supporting empty-state">The current rules found no issues in this policy.</p>

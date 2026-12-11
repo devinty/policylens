@@ -52,7 +52,7 @@ def test_pasted_policy_report(client: FlaskClient) -> None:
     assert b"arn:aws:iam::123456789012:user/demo-trainer" not in response.data
     rendered = re.findall(r"<code>(.*?)</code>", response.get_data(as_text=True), re.DOTALL)
     assert [unescape(example) for example in rendered] == [
-        finding.fix_snippet for finding in analyze_policy(policy).findings
+        group.finding.fix_snippet for group in analyze_policy(policy).finding_groups
     ]
 
 
@@ -65,6 +65,27 @@ def test_uploaded_policy_at_size_limit(client: FlaskClient) -> None:
     assert response.status_code == 200
     assert b"0<span" in response.data
     assert b"The current rules found no issues" in response.data
+
+
+def test_repeated_findings_keep_large_upload_report_compact(client: FlaskClient) -> None:
+    statement = {"Effect": "Allow", "Action": "*", "Resource": "*"}
+    content = json.dumps({"Statement": [statement] * 1393}, separators=(",", ":")).encode()
+    response = client.post(
+        "/analyze",
+        data={"policy_file": (io.BytesIO(content.ljust(MAX_POLICY_BYTES)), "policy.json")},
+    )
+    assert response.status_code == 200
+    assert response.data.count(b'data-match-count="1393"') == 8
+    assert "Statements 1–1393" in response.get_data(as_text=True)
+    assert len(response.data) < MAX_POLICY_BYTES
+
+    form = re.search(r'<textarea name="report" hidden>(.*?)</textarea>',
+                     response.get_data(as_text=True), re.DOTALL)
+    assert form is not None
+    markdown = unescape(form[1])
+    assert markdown.count("Example IAM policy:") == 8
+    assert "- Critical: 1393" in markdown
+    assert "Risk score: 100 / 100" in markdown
 
 
 @pytest.mark.parametrize(("policy", "message"), [

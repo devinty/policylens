@@ -1,15 +1,17 @@
 const severity = document.querySelector("#finding-severity");
 const findingCount = document.querySelector("#finding-count");
 const findings = document.querySelectorAll("#finding-list [data-severity]");
+const total = Array.from(findings).reduce((sum, finding) => sum + Number(finding.dataset.matchCount), 0);
+const numberFormat = new Intl.NumberFormat(document.documentElement.lang);
 
 function filterFindings() {
   let visible = 0;
   for (const finding of findings) {
     const matches = !severity.value || finding.dataset.severity === severity.value;
     finding.hidden = !matches;
-    if (matches) visible += 1;
+    if (matches) visible += Number(finding.dataset.matchCount);
   }
-  findingCount.textContent = `Showing ${visible} of ${findings.length} findings.`;
+  findingCount.textContent = `Showing ${numberFormat.format(visible)} of ${numberFormat.format(total)} findings.`;
 }
 
 severity.addEventListener("change", filterFindings);

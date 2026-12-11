@@ -3,9 +3,11 @@
 import json
 import re
 from dataclasses import dataclass
+from functools import cached_property
+from itertools import groupby
 from typing import Any
 
-from .rules import RULES, Severity, Statement
+from .rules import RULES, RuleMatch, Severity, Statement
 
 MAX_POLICY_BYTES = 64 * 1024
 MAX_RISK_SCORE = 100
@@ -30,10 +32,59 @@ class Finding:
 
 
 @dataclass(frozen=True)
+class FindingGroup:
+    finding: Finding
+    statement_numbers: tuple[int, ...]
+
+    @property
+    def statement_label(self) -> str:
+        if len(self.statement_numbers) == 1:
+            return f"Statement {self.statement_numbers[0]}"
+
+        ranges = []
+        for _, consecutive in groupby(
+            enumerate(self.statement_numbers), key=lambda item: item[1] - item[0],
+        ):
+            numbers = [number for _, number in consecutive]
+            first, last = numbers[0], numbers[-1]
+            ranges.append(str(first) if first == last else f"{first}–{last}")
+        return "Statements " + ", ".join(ranges)
+
+
+@dataclass(frozen=True)
 class Report:
     findings: tuple[Finding, ...]
     risk_score: int
     severity_summary: dict[Severity, int]
+
+    @cached_property
+    def finding_groups(self) -> tuple[FindingGroup, ...]:
+        """Group repeated report content while keeping distinct rule variants."""
+        groups: dict[RuleMatch, list[Finding]] = {}
+        for finding in self.findings:
+            key = RuleMatch(
+                finding.id, finding.title, finding.severity, finding.why_it_matters,
+                finding.fix, finding.fix_snippet,
+            )
+            groups.setdefault(key, []).append(finding)
+        return tuple(
+            FindingGroup(matches[0], tuple(item.statement_index + 1 for item in matches))
+            for matches in groups.values()
+        )
+
+    @cached_property
+    def grouped_statement_sids(self) -> dict[int, str]:
+        """List statement IDs once for matches displayed in grouped ranges."""
+        grouped_numbers = {
+            number
+            for group in self.finding_groups if len(group.statement_numbers) > 1
+            for number in group.statement_numbers
+        }
+        return {
+            finding.statement_index + 1: finding.statement_sid
+            for finding in self.findings
+            if finding.statement_sid and finding.statement_index + 1 in grouped_numbers
+        }
 
 
 def _unique_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
