@@ -146,6 +146,28 @@ def test_missing_context_conditions(condition: dict[str, object], expected: bool
     assert {finding.id for finding in report.findings} == ({"PL006"} if expected else set())
 
 
+@pytest.mark.parametrize(("action", "resource", "rule_id"), [
+    ("bedrock:InvokeModel", "arn:aws:bedrock:*", "PL007"),
+    ("bedrock:InvokeModelWithResponseStream", "arn:aws:bedrock", "PL007"),
+    ("s3:GetObject", "arn:aws:s3::", "PL004"),
+    ("s3:GetObject", "arn:aws:s3", "PL004"),
+    ("secretsmanager:GetSecretValue", "arn:aws:secretsmanager:us-east-1", "PL005"),
+    ("kms:Decrypt", "arn:aws-us-gov:kms:us-gov-west-1:123456789012", "PL005"),
+    ("sagemaker:CreateTrainingJob", "arn:aws:sagemaker:us-east-1:123456789012", "PL008"),
+])
+def test_shortened_arn_matches_explicit_wildcards(action: str, resource: str, rule_id: str) -> None:
+    expanded = resource + ":*" * (5 - resource.count(":"))
+
+    def analyze(resource_pattern: str):
+        return analyze_policy(json.dumps({"Statement": {
+            "Effect": "Allow", "Action": action, "Resource": resource_pattern,
+        }}))
+
+    report = analyze(resource)
+    assert report == analyze(expanded)
+    assert {finding.id: finding.severity for finding in report.findings}[rule_id] == "High"
+
+
 @pytest.mark.parametrize(("effect", "action", "resource", "expected_id"), [
     ("Allow", "bedrock:InvokeModel", "*", "PL007"),
     ("Allow", "Bedrock:InvokeModel*", "arn:aws:bedrock:*:123456789012:inference-profile/*", "PL007"),

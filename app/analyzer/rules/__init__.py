@@ -10,6 +10,14 @@ from typing import Literal
 Severity = Literal["Critical", "High", "Medium", "Low"]
 
 
+def _arn_parts(resource: str) -> list[str]:
+    parts = resource.split(":", 5)
+    if 3 <= len(parts) < 6 and parts[0] == "arn" and parts[1] and parts[2]:
+        # IAM fills omitted trailing fields in identity-based policy ARNs.
+        parts.extend(["*"] * (6 - len(parts)))
+    return parts
+
+
 @dataclass(frozen=True)
 class Statement:
     actions: tuple[str, ...]
@@ -32,7 +40,7 @@ class Statement:
         """Return the resource components of explicit ARNs for a service."""
         if self.excludes_resources:
             return ()
-        parts = (resource.split(":", 5) for resource in self.resources)
+        parts = (_arn_parts(resource) for resource in self.resources)
         return tuple(arn[5] for arn in parts if len(arn) == 6 and arn[0] == "arn" and arn[2] == service)
 
 
@@ -71,7 +79,8 @@ def wildcard_permissions(statement: Statement) -> RuleMatch | None:
         "*" in action or "?" in action for action in statement.actions
     )
     broad_resources = statement.excludes_resources or any(
-        "*" in resource or "?" in resource for resource in statement.resources
+        any("*" in part or "?" in part for part in _arn_parts(resource))
+        for resource in statement.resources
     )
     if not (broad_actions or broad_resources):
         return None
