@@ -48,7 +48,7 @@ run `python -m venv .venv` with Python 3.12.
 
 Open `http://127.0.0.1:5000` and choose **Load demo policy** to select one of
 15 synthetic policies. Each demo explains its main flaw before you run the
-analysis. Upload `tests/fixtures/bad-policy.json` to see all eight rules or use
+analysis. Upload `tests/fixtures/bad-policy.json` to see examples of the core rules or use
 `tests/fixtures/good-policy.json` for a zero-finding report. Use **Download Markdown** or
 **Download PDF** on the results page. Markdown preserves Unicode. PDF uses
 built-in fonts and replaces unsupported glyphs.
@@ -95,22 +95,73 @@ values. Restart Flask after changes.
 | `LLM_MODEL` | Optional override. Defaults are `gpt-4.1-mini` and `claude-haiku-4-5`, respectively. |
 
 The deterministic report stays available if the selected provider has no key,
-returns an invalid response, or is unavailable.
+returns an invalid response, or is unavailable. Provider calls share a default
+budget of 12 per minute across workers on one host. Set
+`LLM_REQUESTS_PER_MINUTE` to adjust the budget or to `0` to skip calls. Set
+`LLM_RATE_LIMIT_DB` to a writable SQLite path shared by those workers if needed.
+The database stores only a minute counter. For a multi-instance deployment,
+each instance has its own budget unless configured with a shared database file.
+
+## Policy review
+
+Open **Compare or review trust** to upload two identity policies or a role trust
+policy. Comparison reports new or changed risky grants and ignores statement
+reordering and SID changes. It compares grants structurally, so it can report a
+changed grant even when the change narrows the old grant. Provide the role's
+owning account ID to enable the cross-account external ID check. That finding
+is most relevant for third-party integrations.
+
+A cross-statement finding identifies both the workload permission and a broad
+PassRole grant that may apply. These findings depend on the role's privileges,
+trust, and other deployment prerequisites. PolicyLens recognizes explicit Deny
+coverage for a limited set of action and resource patterns with unconditional or
+identical conditions. It retains findings when coverage is uncertain. A fixed
+`iam:PassedToService` condition lowers the standalone broad PassRole finding.
+
+## API and CI
+
+POST the policy document as `application/json` to `/api/analyze`. The response
+defaults to grouped JSON findings. Use `?format=sarif` for SARIF 2.1.0, and
+`?type=trust&account=123456789012` for a role trust policy. API and CI reviews run
+locally without an LLM call.
+
+Run the CLI with the same Python interpreter used for setup.
+
+```sh
+python -m app.analyzer policy.json --format sarif --output policylens.sarif --fail-on-high
+```
+
+To gate pull requests in this repository, add a workflow such as the following
+and set `policy` to the file your project ships. The reusable workflow saves
+SARIF as an artifact and fails the check on High or Critical findings.
+
+```yaml
+name: Review IAM changes
+on: [pull_request]
+jobs:
+  review:
+    uses: ./.github/workflows/policy-review.yml
+    with:
+      policy: policies/workload.json
+```
 
 ## Rules
 
 | ID | Flags | Severity |
 | --- | --- | --- |
 | PL001 | Wildcard actions or resources, or exclusion-based permissions | Low–Critical |
-| PL002 | `iam:PassRole` with `Resource: "*"` | High |
+| PL002 | `iam:PassRole` with `Resource: "*"` | Medium–High |
 | PL003 | IAM permission or credential changes, such as policy attachment or version changes | High |
 | PL004 | Broad S3 permissions or data access across all buckets | High |
 | PL005 | `secretsmanager:GetSecretValue` or `kms:Decrypt` without named resources | High |
 | PL006 | Sensitive actions with neither a recognized MFA check nor a source IP, VPC, or VPC endpoint check | Medium |
 | PL007 | Unscoped `bedrock:InvokeModel` or streaming model invocation | High |
 | PL008 | Unscoped `sagemaker:CreateTrainingJob` | High |
+| PL101–PL105 | Broad PassRole paired with SageMaker training, processing, notebooks, Lambda creation, or Bedrock agent creation | High |
+| PL201–PL203 | Trust wildcard, cross-account external ID, and GitHub OIDC subject checks | Medium–High |
+| PL301–PL305 | Broad notebook URL, endpoint, processing, agent, and invocation logging permissions | High |
 
-The analyzer reviews individual Allow statements. It flags `NotAction` and
+The analyzer reviews grants within the supplied policy. It flags `NotAction` and
 `NotResource` without expanding their complements. Effective access depends on
 conditions, explicit denies, and other policy layers. Some AWS actions require
 a wildcard resource. Review findings and adapt each example to the workload
