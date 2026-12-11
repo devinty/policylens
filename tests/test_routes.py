@@ -28,8 +28,7 @@ def test_form(client: FlaskClient) -> None:
     assert b'name="policy"' in response.data
     assert b'name="policy_file"' in response.data
     assert b"does not log or store its contents" in response.data
-    assert b'<link rel="stylesheet" href="/static/theme.css">' in response.data
-    assert client.get("/static/theme.css").mimetype == "text/css"
+    assert b"@tailwindcss/browser@4" in response.data
 
 
 def test_pasted_policy_report(client: FlaskClient) -> None:

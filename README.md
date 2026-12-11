@@ -8,10 +8,7 @@ S3 training data, KMS keys, and Secrets Manager.
 
 ## Features
 
-- Paste a policy or upload one UTF-8 JSON file up to 64 KiB. JavaScript shows
-  the pasted policy size as you edit or load a demo.
-- The analyzer and report use a Material 3 theme that follows your light or
-  dark appearance setting.
+- Paste a policy or upload one UTF-8 JSON file up to 64 KiB.
 - Get deterministic findings with severity, affected statement, rationale, and
   an example least-privilege IAM policy.
 - Review a 0–100 risk score and a count of findings by severity.
@@ -114,12 +111,14 @@ PolicyLens processes policies and generates reports in memory. The app does
 not log or persist policy contents and uses no database. Optional provider
 requests contain only aggregate rule IDs, titles, severities, and counts.
 Policy JSON, statement IDs, ARNs, and remediation snippets stay out of those
-requests. OpenAI requests set `store` to `false`. Flask serves the stylesheet and JavaScript locally.
+requests. OpenAI requests set `store` to `false`. The browser loads Tailwind
+from its Play CDN.
 
 ## Roadmap
 
 - Evaluate a rule that flags SageMaker training jobs without a network isolation requirement.
 - Expand fixture coverage for cross-region Bedrock inference profiles.
+- Replace the Tailwind Play CDN with a bundled stylesheet for production deployments.
 
 ## Suggested GitHub metadata
 
