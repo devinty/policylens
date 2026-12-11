@@ -16,10 +16,15 @@ def _markdown_text(value: str) -> str:
     return MARKDOWN_PUNCTUATION.sub(lambda match: f"&#{ord(match[0])};", " ".join(value.split()))
 
 
-def markdown_report(report: Report, explanation: Explanation | None = None) -> str:
+def markdown_report(
+    report: Report, explanation: Explanation | None = None, *, title: str | None = None,
+    empty_message: str = "The current rules found no issues in this policy.",
+) -> str:
     """Return Markdown with the same findings and explanation as the HTML report."""
     lines = ["# PolicyLens risk report", "", f"Risk score: {report.risk_score} / 100", "",
              "## Severity summary", ""]
+    if title:
+        lines[2:2] = [f"## {title}", ""]
     lines.extend(f"- {severity}: {count}" for severity, count in report.severity_summary.items())
 
     if explanation is not None:
@@ -32,18 +37,19 @@ def markdown_report(report: Report, explanation: Explanation | None = None) -> s
         )
 
     lines.extend(["", "## Findings", "",
-                  "Rules review individual Allow statements. Effective access depends on conditions, "
-                  "explicit denies, and other policy layers."])
+                  "The report reflects the supplied policy. Effective access can also depend on other policy layers."])
     if report.findings:
         lines.extend(["", "Adapt the example policies to your workload and preserve existing restrictions."])
     else:
-        lines.extend(["", "The current rules found no issues in this policy."])
+        lines.extend(["", empty_message])
 
     for group in report.finding_groups:
         finding = group.finding
         statement = group.statement_label
         if len(group.statement_numbers) == 1 and finding.statement_sid:
             statement += f" · {_markdown_text(finding.statement_sid)}"
+        if finding.related_statement_index is not None:
+            statement += f" · PassRole in statement {finding.related_statement_index + 1}"
         lines.extend([
             "", f"### {finding.id} · {finding.title}", "",
             f"- Severity: {finding.severity}",
