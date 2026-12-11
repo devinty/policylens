@@ -6,7 +6,9 @@ locally without an LLM. The review notes compare the observed findings with the
 documented policy purpose and the listed permissions. They are qualitative
 observations. They do not measure a population-wide false positive or recall rate.
 AWS can change the managed policy versions. Scores below were rerun against
-the captured documents after the PL001 metadata adjustment.
+the captured documents after the original PL001 metadata adjustment. This table
+records the historical additive scores and 64 KiB cap. See [the current benchmark](benchmark-results.md)
+for version 2.0 and the larger input limit.
 
 Rerun with `python -m scripts.evaluate_public_policies` from the repository root.
 

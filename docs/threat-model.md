@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
     User["Browser or API client"] -->|"TLS at hosting edge"| Edge["Hosting proxy"]
-    Edge -->|"Policy JSON, up to 64 KiB per policy"| Flask["Flask request handler"]
+    Edge -->|"Policy JSON, up to 256 KiB per policy by default"| Flask["Flask request handler"]
     Flask --> Analyzer["Local IAM analysis"]
     Analyzer --> Report["Grouped findings, score and statement references"]
     Report --> Flask
@@ -26,8 +26,8 @@ trust boundaries.
 | Threat | Current control | Residual risk |
 | --- | --- | --- |
 | Policy or credential disclosure | Analysis uses request-local data. Responses prohibit caching, and provider prompts contain aggregated findings. | Downloads, CI artifacts, and proxy logs have separate access boundaries. |
-| Repeated requests exhaust workers | Policy files are capped at 64 KiB. Reports group repeated findings. Provider calls share a per-host budget. | Analysis and export still execute per request. Public deployments need independent traffic controls. |
-| Handcrafted export exhausts PDF rendering | The export endpoint caps the request body and requires a report heading. | The client can submit other report text within the limit, and rendering work grows with that text. |
+| Repeated requests exhaust workers | Policy files are capped at a configurable 256 KiB by default. Reports group repeated findings. Provider calls share a per-host budget. | Analysis and export still execute per request. Public deployments need independent traffic controls. |
+| Handcrafted export exhausts PDF rendering | The export endpoint bounds the request and PDF work and can require signed report text. | Local mode accepts unsigned text for compatibility, and rendering work grows with that text. |
 | Script or prompt injection | Jinja escapes policy text. Markdown escapes user IDs and provider text. Provider prompts omit policy text and returned rule IDs are checked. | Browser extensions can read page content, and model explanations can be inaccurate. |
 | Findings are mistaken for effective access | Each finding identifies the grant and review context. | Omitted policies and runtime conditions can change the outcome. |
 | CI processes untrusted pull requests | The reusable workflow requests read-only repository permissions and uses no AWS or LLM credentials. | Treat pull-request workflow code and artifacts as untrusted. |

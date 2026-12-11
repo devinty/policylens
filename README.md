@@ -10,7 +10,7 @@ S3 training data, KMS keys, and Secrets Manager.
 
 ## Features
 
-- Paste a policy or upload one UTF-8 JSON file up to 64 KiB. Check pasted JSON
+- Paste a policy or upload one UTF-8 JSON file up to 256 KiB by default. Check pasted JSON
   syntax and see the policy size before submitting.
 - The analyzer and report use a Material 3 theme that follows your light or
   dark appearance setting.
@@ -155,7 +155,7 @@ jobs:
 | PL002 | Broad `iam:PassRole` on `*` or wildcard role ARNs | Medium–High |
 | PL003 | IAM permission or credential changes, such as policy attachment or version changes | High |
 | PL004 | Broad S3 permissions or data access across all buckets | High |
-| PL005 | `secretsmanager:GetSecretValue` or `kms:Decrypt` without named resources | High |
+| PL005 | Broad secret retrieval, batch secret retrieval with additional prerequisites, or unscoped KMS decryption | Medium–High |
 | PL006 | Sensitive actions with neither a recognized MFA check nor a source IP, VPC, or VPC endpoint check | Medium |
 | PL007 | Unscoped `bedrock:InvokeModel` or streaming model invocation | High |
 | PL008 | Unscoped `sagemaker:CreateTrainingJob` | High |
@@ -166,25 +166,24 @@ jobs:
 | PL402 | `sts:AssumeRole` without a role name boundary | High |
 | PL403 | Selected destructive EC2, RDS, S3 bucket, or KMS key actions on `*` | High |
 
-The analyzer reviews grants within the supplied policy. It flags `NotAction` and
-`NotResource` without expanding their complements. Effective access depends on
+The analyzer reviews grants within the supplied policy. It checks selected named
+actions under `NotAction` and recognizes a limited subset of `NotResource` exclusions. Effective access depends on
 conditions, explicit denies, and other policy layers. Some AWS actions require
 a wildcard resource. Review findings and adapt each example to the workload
 while preserving existing restrictions.
 
 ### Risk score
 
-`score = min(100, 40 × Critical + 20 × High + 10 × Medium + 5 × Low)`
-
-Each term counts findings at that severity. A rule contributes at most one
-finding per statement, and different rules can flag the same statement. One
-High and two Low findings score 30. Zero findings score 0. Use the score to
-triage findings.
+Version 2.0 assigns a band using the highest individual severity and
+deduplicates scoring contributions by rule. Raw finding counts remain visible.
+See [scoring methodology](docs/scoring-methodology.md) for the exact weights
+and examples. The score prioritizes review.
 
 ## Limitations
 
-- The 64 KiB input cap excludes some published policies. AWS's managed
-  `ReadOnlyAccess` exceeded it in the public-policy evaluation.
+- Input size defaults to 256 KiB per policy and can be set with
+  `POLICYLENS_MAX_POLICY_KIB` from 1 to 448. The analyzer also bounds nesting,
+  statements, and per-field values.
 - Wildcard rules can flag intentional read-only or administrative policies.
   The score helps triage findings and does not represent effective access.
 - IAM evaluation is partial. Resource policies, SCPs, permission boundaries,
@@ -194,13 +193,16 @@ triage findings.
 - The provider budget limits LLM calls per host. Analysis and export still
   need independent traffic controls on a public deployment.
 
-See the [public-policy evaluation](docs/policy-evaluation.md),
-[rule guide](docs/rule-guide.md), and [application threat model](docs/threat-model.md).
+See the [architecture](docs/architecture.md), [IAM coverage](docs/iam-coverage.md),
+[benchmark results](docs/benchmark-results.md), [rule guide](docs/rule-guide.md),
+[public-policy evaluation](docs/policy-evaluation.md), and
+[deployment security](docs/security.md).
 
 ## Privacy
 
 PolicyLens processes policies and generates reports in memory. The app does
-not log or persist policy contents and uses no database. Optional provider
+not log or persist policy contents. A local SQLite file stores only the optional
+provider call budget. Optional provider
 requests contain only aggregate rule IDs, titles, severities, and counts.
 Policy JSON, statement IDs, ARNs, and remediation snippets stay out of those
 requests. OpenAI requests set `store` to `false`. Flask serves the stylesheet and JavaScript locally.
