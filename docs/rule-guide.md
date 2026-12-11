@@ -2,7 +2,7 @@
 
 | Rule | Two-sentence explanation |
 | --- | --- |
-| PL001 | Wildcards and exclusions can grant access beyond the resources or actions someone intended. Check what the pattern expands to and prefer explicit grants when possible. |
+| PL001 | Wildcards and exclusions can grant access beyond the resources or actions someone intended. Grants limited to recognized description, listing, and metadata reads score Low. |
 | PL002 | A caller with broad PassRole can send many roles to a service. Restrict the role ARNs and the destination service. |
 | PL003 | Policy attachment and credential creation can change who has access. Limit these actions to controlled administrative identities. |
 | PL004 | Broad S3 access can expose or modify training data and model artifacts. Scope grants to the required buckets and object prefixes. |

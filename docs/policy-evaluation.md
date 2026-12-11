@@ -5,7 +5,8 @@ Fetched the AWS documentation versions of 18 managed policies on December 11,
 locally without an LLM. The review notes compare the observed findings with the
 documented policy purpose and the listed permissions. They are qualitative
 observations. They do not measure a population-wide false positive or recall rate.
-AWS can change the managed policy versions.
+AWS can change the managed policy versions. Scores below were rerun against
+the captured documents after the PL001 metadata adjustment.
 
 Rerun with `python -m scripts.evaluate_public_policies` from the repository root.
 
@@ -15,16 +16,16 @@ Rerun with `python -m scripts.evaluate_public_policies` from the repository root
 | [ReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/ReadOnlyAccess.html) | — | — | — | Size coverage gap. The compact document is 106,052 bytes and was rejected. |
 | [PowerUserAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/PowerUserAccess.html) | 90 | 5 | PL001, PL401, PL402, PL403 | Fixed miss. Named risks omitted by the first pass now surface as PL401–PL403. |
 | [AmazonEC2FullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonEC2FullAccess.html) | 100 | 6 | PL001, PL403 | Expected broad EC2 deletion and termination finding. |
-| [AmazonEC2ReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonEC2ReadOnlyAccess.html) | 80 | 4 | PL001 | Review noise. Read and describe wildcards get High PL001 despite the read-only intent. |
+| [AmazonEC2ReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonEC2ReadOnlyAccess.html) | 20 | 4 | PL001 | Fixed PL001 noise. Four metadata grants now score Low each, for 20 instead of 80. |
 | [AmazonRDSFullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonRDSFullAccess.html) | 80 | 5 | PL001, PL403 | Expected broad RDS deletion finding. |
-| [AmazonRDSReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonRDSReadOnlyAccess.html) | 40 | 3 | PL001 | Review noise. Wildcard listing and description patterns increase the score. |
+| [AmazonRDSReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonRDSReadOnlyAccess.html) | 25 | 3 | PL001 | Describe and list-only grants score Low. Log and other reads outside the metadata classification retain their previous severity. |
 | [AmazonS3FullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonS3FullAccess.html) | 70 | 4 | PL001, PL004, PL006, PL403 | Expected broad S3 access and bucket deletion findings. |
-| [AmazonS3ReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonS3ReadOnlyAccess.html) | 40 | 2 | PL001, PL004 | No write finding. Broad reads still expose bucket and object contents. |
+| [AmazonS3ReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonS3ReadOnlyAccess.html) | 40 | 2 | PL001, PL004 | Broad object reads still trigger High PL004 even when metadata grants score Low. |
 | [AWSKeyManagementServicePowerUser](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSKeyManagementServicePowerUser.html) | 20 | 1 | PL001 | No destructive key finding. The policy grants alias deletion, which does not delete keys. |
 | [AWSCloudTrail_FullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSCloudTrail_FullAccess.html) | 100 | 14 | PL001, PL002, PL006, PL401 | Expected CloudTrail shutdown finding. Management actions are intentional for the administrator persona. |
 | [AWSCloudTrail_ReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSCloudTrail_ReadOnlyAccess.html) | 20 | 1 | PL001 | Review noise. The broad resource grant gets PL001, with no monitoring shutdown finding. |
 | [AmazonGuardDutyFullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonGuardDutyFullAccess.html) | 90 | 8 | PL001, PL002, PL006, PL401 | Expected GuardDuty shutdown finding. Service-scoped wildcard PassRole now appears at Medium. |
-| [AmazonGuardDutyReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonGuardDutyReadOnlyAccess.html) | 30 | 2 | PL001 | Review noise on discovery actions, with no monitoring shutdown finding. |
+| [AmazonGuardDutyReadOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonGuardDutyReadOnlyAccess.html) | 25 | 2 | PL001 | Discovery-only grants score Low. The broad GuardDuty Get family retains its prior severity. |
 | [AWSConfigUserAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSConfigUserAccess.html) | 20 | 1 | PL001 | Review noise on Config read and discovery patterns, with no recorder shutdown finding. |
 | [AmazonBedrockFullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonBedrockFullAccess.html) | 100 | 22 | PL001, PL006, PL007, PL302, PL304, PL305 | Expected Bedrock administration findings. PL302 may overstate endpoint scope because service and tag conditions restrict it. |
 | [AmazonSageMakerFullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonSageMakerFullAccess.html) | 100 | 61 | PL001, PL002, PL004, PL005, PL006, PL008, PL301, PL302, PL303 | Fixed miss. Studio-only exclusions now preserve workload findings for unrelated resource types. Conditional training-plan actions are still outside this resource-type check. |
