@@ -100,6 +100,9 @@ def test_review_forms_and_api(monkeypatch):
     sarif = client.post("/api/analyze?format=sarif", data=new, content_type="application/json").json
     assert sarif["version"] == "2.1.0"
     assert {result["ruleId"] for result in sarif["runs"][0]["results"]} >= {"PL101"}
+    broken = client.post("/api/analyze", data=b'{"Statement":', content_type="application/json")
+    assert broken.status_code == 400
+    assert broken.json["error"] == "Policy must be valid UTF-8 JSON."
     assert client.post("/api/analyze", data=new).status_code == 415
     assert client.post("/api/analyze", data=b"x" * 65537, content_type="application/json").status_code == 413
     trust = policy({"Effect": "Allow", "Action": "sts:AssumeRole", "Principal": "*"})
