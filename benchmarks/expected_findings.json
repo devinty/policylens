@@ -1,0 +1,548 @@
+[
+  {
+    "file": "named-s3-object.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [
+      "PL001",
+      "PL004"
+    ],
+    "reason": "Read is restricted to a single object.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html"
+    ]
+  },
+  {
+    "file": "all-object-reads.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL004"
+    ],
+    "non_findings": [
+      "PL403"
+    ],
+    "reason": "Object reads span buckets without a deletion grant.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html"
+    ]
+  },
+  {
+    "file": "broad-s3-delete.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL403"
+    ],
+    "non_findings": [
+      "PL401"
+    ],
+    "reason": "Bucket deletion is allowed across bucket names.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html"
+    ]
+  },
+  {
+    "file": "scoped-kms-decrypt.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL006"
+    ],
+    "non_findings": [
+      "PL005"
+    ],
+    "reason": "Named key limits decryption; no network or MFA guard is present.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html"
+    ]
+  },
+  {
+    "file": "all-kms-keys.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL005",
+      "PL006"
+    ],
+    "non_findings": [
+      "PL403"
+    ],
+    "reason": "All keys in the named account and Region are candidates for decryption without deletion rights.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html"
+    ]
+  },
+  {
+    "file": "secret-read-broad.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL005"
+    ],
+    "non_findings": [
+      "PL403"
+    ],
+    "reason": "Get wildcard includes retrieval of secret contents.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecretsmanager.html"
+    ]
+  },
+  {
+    "file": "secret-metadata-only.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL001"
+    ],
+    "non_findings": [
+      "PL005"
+    ],
+    "reason": "Metadata patterns omit both GetSecretValue and BatchGetSecretValue.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecretsmanager.html"
+    ]
+  },
+  {
+    "file": "bedrock-invoke-short-arn.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL007"
+    ],
+    "non_findings": [
+      "PL305"
+    ],
+    "reason": "An identity-policy abbreviated ARN is completed with trailing wildcards.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html"
+    ]
+  },
+  {
+    "file": "bedrock-list-catalog.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [
+      "PL001",
+      "PL007"
+    ],
+    "reason": "Catalog listing needs a wildcard resource and grants no inference.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html"
+    ]
+  },
+  {
+    "file": "bedrock-scoped.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [
+      "PL007"
+    ],
+    "reason": "Grant identifies a specific inference target.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html"
+    ]
+  },
+  {
+    "file": "bedrock-logging-deletion.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL305"
+    ],
+    "non_findings": [
+      "PL007"
+    ],
+    "reason": "Configuration deletion can stop invocation logging without granting inference.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html"
+    ]
+  },
+  {
+    "file": "sagemaker-training.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL008"
+    ],
+    "non_findings": [
+      "PL101"
+    ],
+    "reason": "Wildcard creation lacks a job boundary but this document has no delegation grant.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonsagemaker.html"
+    ]
+  },
+  {
+    "file": "sagemaker-job-prefix.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [
+      "PL008",
+      "PL101"
+    ],
+    "reason": "Job names are scoped to a project prefix.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonsagemaker.html"
+    ]
+  },
+  {
+    "file": "sagemaker-processing-delegation.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL002",
+      "PL102",
+      "PL303"
+    ],
+    "non_findings": [
+      "PL101"
+    ],
+    "reason": "Two grants form a potential processing-role combination. Runtime trust and role permissions are unknown.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonsagemaker.html"
+    ]
+  },
+  {
+    "file": "lambda-service-mismatch.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL002"
+    ],
+    "non_findings": [
+      "PL104"
+    ],
+    "reason": "Static destination equality rules out Lambda delegation from this statement.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+    ]
+  },
+  {
+    "file": "passrole-prefix.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [
+      "PL002",
+      "PL101"
+    ],
+    "reason": "Role boundary excludes names outside the project prefix.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+    ]
+  },
+  {
+    "file": "full-deny.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [
+      "PL001",
+      "PL004"
+    ],
+    "reason": "An unconditional identical Deny covers the grant.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+    ]
+  },
+  {
+    "file": "partial-deny.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL004"
+    ],
+    "non_findings": [
+      "PL403"
+    ],
+    "reason": "One bucket Deny leaves other buckets open.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+    ]
+  },
+  {
+    "file": "kms-context-guard.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL005"
+    ],
+    "non_findings": [
+      "PL006"
+    ],
+    "reason": "A fixed endpoint constrains context without narrowing key names.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+    ]
+  },
+  {
+    "file": "exclude-monitoring-actions.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL402",
+      "PL403"
+    ],
+    "non_findings": [
+      "PL401"
+    ],
+    "reason": "Named non-monitoring operations remain in the complement.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notaction.html"
+    ]
+  },
+  {
+    "file": "exclude-studio-only.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL008",
+      "PL301",
+      "PL303"
+    ],
+    "non_findings": [
+      "PL101"
+    ],
+    "reason": "A Studio domain exclusion leaves other resource types open.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notresource.html"
+    ]
+  },
+  {
+    "file": "invalid-effect.json",
+    "split": "development",
+    "valid": false,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [],
+    "reason": "IAM permits only Allow and Deny.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_grammar.html"
+    ]
+  },
+  {
+    "file": "invalid-both-actions.json",
+    "split": "development",
+    "valid": false,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [],
+    "reason": "Action and NotAction are mutually exclusive.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_grammar.html"
+    ]
+  },
+  {
+    "file": "invalid-no-resource.json",
+    "split": "development",
+    "valid": false,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [],
+    "reason": "An identity statement needs a Resource or NotResource element.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_grammar.html"
+    ]
+  },
+  {
+    "file": "ec2-readonly-v5.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL001"
+    ],
+    "non_findings": [
+      "PL403"
+    ],
+    "reason": "The AWS managed policy contains descriptions and metrics, not EC2 deletion or termination privileges.",
+    "references": [
+      "https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonEC2ReadOnlyAccess.html"
+    ]
+  },
+  {
+    "file": "external-trust.json",
+    "split": "holdout",
+    "valid": true,
+    "kind": "trust",
+    "findings": [
+      "PL202"
+    ],
+    "non_findings": [
+      "PL201",
+      "PL203"
+    ],
+    "reason": "Vendor role is external to the supplied owner account and has no ExternalId constraint.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html"
+    ],
+    "account": "123456789012"
+  },
+  {
+    "file": "github-pinned.json",
+    "split": "holdout",
+    "valid": true,
+    "kind": "trust",
+    "findings": [],
+    "non_findings": [
+      "PL201",
+      "PL203"
+    ],
+    "reason": "Subject explicitly names a repository and branch.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html"
+    ]
+  },
+  {
+    "file": "github-loose.json",
+    "split": "holdout",
+    "valid": true,
+    "kind": "trust",
+    "findings": [
+      "PL203"
+    ],
+    "non_findings": [
+      "PL201"
+    ],
+    "reason": "Organization pattern permits other repositories and contexts.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html"
+    ]
+  },
+  {
+    "file": "cloudtrail-stop-logging.json",
+    "split": "holdout",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL401"
+    ],
+    "non_findings": [
+      "PL403"
+    ],
+    "reason": "A named trail can still stop receiving events.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awscloudtrail.html"
+    ]
+  },
+  {
+    "file": "kms-key-removal.json",
+    "split": "holdout",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL403"
+    ],
+    "non_findings": [
+      "PL005"
+    ],
+    "reason": "Authorized key deletion and data decryption are distinct permissions.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html"
+    ]
+  },
+  {
+    "file": "named-assume-role.json",
+    "split": "holdout",
+    "valid": true,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [
+      "PL402"
+    ],
+    "reason": "Caller can only request the specified role.",
+    "references": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_permissions-to-switch.html"
+    ]
+  },
+  {
+    "file": "config-stop-denied.json",
+    "split": "holdout",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL001"
+    ],
+    "non_findings": [
+      "PL401"
+    ],
+    "reason": "Explicit universal-resource Deny removes the detector's named shutdown actions.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsconfig.html"
+    ]
+  },
+  {
+    "file": "unscoped-batch-secret-read.json",
+    "split": "holdout",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL005"
+    ],
+    "non_findings": [
+      "PL403"
+    ],
+    "reason": "Batch retrieval is a sensitive permission. Actual batch results also require GetSecretValue on each returned secret.",
+    "references": [
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecretsmanager.html"
+    ]
+  },
+  {
+    "file": "aws-AmazonSageMakerFullAccess.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [
+      "PL008",
+      "PL002"
+    ],
+    "non_findings": [
+      "PL401"
+    ],
+    "reason": "Non-Studio training rights retain no project job-name boundary; PassRole covers role names for SageMaker.",
+    "references": [
+      "https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonSageMakerFullAccess.html"
+    ]
+  },
+  {
+    "file": "aws-ReadOnlyAccess.json",
+    "split": "development",
+    "valid": true,
+    "kind": "identity",
+    "findings": [],
+    "non_findings": [
+      "PL401",
+      "PL403"
+    ],
+    "reason": "The managed policy is large and lacks the reviewed monitoring shutdown and destructive operations.",
+    "references": [
+      "https://docs.aws.amazon.com/aws-managed-policy/latest/reference/ReadOnlyAccess.html"
+    ]
+  }
+]

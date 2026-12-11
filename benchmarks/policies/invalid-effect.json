@@ -1,0 +1,7 @@
+{
+  "Statement": {
+    "Effect": "Permit",
+    "Action": "s3:GetObject",
+    "Resource": "*"
+  }
+}

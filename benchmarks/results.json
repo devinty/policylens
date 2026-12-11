@@ -1,0 +1,821 @@
+{
+  "development": {
+    "cases": 27,
+    "accepted": 24,
+    "parsing_success_rate": 0.8889,
+    "validation_accuracy": 1.0,
+    "median_ms": 0.234,
+    "max_ms": 214.999,
+    "tp": 24,
+    "fp": 0,
+    "fn": 0,
+    "tn": 30,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "per_rule": {
+      "PL001": {
+        "tn": 3,
+        "tp": 2,
+        "accuracy": 1.0
+      },
+      "PL002": {
+        "tp": 3,
+        "tn": 1,
+        "accuracy": 1.0
+      },
+      "PL004": {
+        "tn": 2,
+        "tp": 2,
+        "accuracy": 1.0
+      },
+      "PL005": {
+        "tn": 2,
+        "tp": 3,
+        "accuracy": 1.0
+      },
+      "PL006": {
+        "tp": 2,
+        "tn": 1,
+        "accuracy": 1.0
+      },
+      "PL007": {
+        "tp": 1,
+        "tn": 3,
+        "accuracy": 1.0
+      },
+      "PL008": {
+        "tp": 3,
+        "tn": 1,
+        "accuracy": 1.0
+      },
+      "PL101": {
+        "tn": 5,
+        "accuracy": 1.0
+      },
+      "PL102": {
+        "tp": 1,
+        "accuracy": 1.0
+      },
+      "PL104": {
+        "tn": 1,
+        "accuracy": 1.0
+      },
+      "PL301": {
+        "tp": 1,
+        "accuracy": 1.0
+      },
+      "PL303": {
+        "tp": 2,
+        "accuracy": 1.0
+      },
+      "PL305": {
+        "tn": 1,
+        "tp": 1,
+        "accuracy": 1.0
+      },
+      "PL401": {
+        "tn": 4,
+        "accuracy": 1.0
+      },
+      "PL402": {
+        "tp": 1,
+        "accuracy": 1.0
+      },
+      "PL403": {
+        "tn": 6,
+        "tp": 2,
+        "accuracy": 1.0
+      }
+    },
+    "details": [
+      {
+        "file": "named-s3-object.json",
+        "bytes": 178,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 8.824,
+        "risk_score": 0,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL001",
+          "PL004"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "all-object-reads.json",
+        "bytes": 143,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.234,
+        "risk_score": 61,
+        "tp": [
+          "PL004"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL403"
+        ],
+        "unlabeled": [
+          "PL001"
+        ]
+      },
+      {
+        "file": "broad-s3-delete.json",
+        "bytes": 146,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.241,
+        "risk_score": 61,
+        "tp": [
+          "PL403"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL401"
+        ],
+        "unlabeled": [
+          "PL001"
+        ]
+      },
+      {
+        "file": "scoped-kms-decrypt.json",
+        "bytes": 216,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.251,
+        "risk_score": 24,
+        "tp": [
+          "PL006"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL005"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "all-kms-keys.json",
+        "bytes": 181,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.165,
+        "risk_score": 63,
+        "tp": [
+          "PL005",
+          "PL006"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL403"
+        ],
+        "unlabeled": [
+          "PL001"
+        ]
+      },
+      {
+        "file": "secret-read-broad.json",
+        "bytes": 150,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.261,
+        "risk_score": 68,
+        "tp": [
+          "PL005"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL403"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006"
+        ]
+      },
+      {
+        "file": "secret-metadata-only.json",
+        "bytes": 205,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.333,
+        "risk_score": 5,
+        "tp": [
+          "PL001"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL005"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "bedrock-invoke-short-arn.json",
+        "bytes": 166,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.205,
+        "risk_score": 63,
+        "tp": [
+          "PL007"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL305"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006"
+        ]
+      },
+      {
+        "file": "bedrock-list-catalog.json",
+        "bytes": 159,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.16,
+        "risk_score": 0,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL001",
+          "PL007"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "bedrock-scoped.json",
+        "bytes": 214,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.569,
+        "risk_score": 24,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL007"
+        ],
+        "unlabeled": [
+          "PL006"
+        ]
+      },
+      {
+        "file": "bedrock-logging-deletion.json",
+        "bytes": 180,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.208,
+        "risk_score": 58,
+        "tp": [
+          "PL305"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL007"
+        ],
+        "unlabeled": [
+          "PL001"
+        ]
+      },
+      {
+        "file": "sagemaker-training.json",
+        "bytes": 158,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.204,
+        "risk_score": 66,
+        "tp": [
+          "PL008"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL101"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006"
+        ]
+      },
+      {
+        "file": "sagemaker-job-prefix.json",
+        "bytes": 217,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.123,
+        "risk_score": 24,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL008",
+          "PL101"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006"
+        ]
+      },
+      {
+        "file": "sagemaker-processing-delegation.json",
+        "bytes": 252,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.398,
+        "risk_score": 77,
+        "tp": [
+          "PL002",
+          "PL102",
+          "PL303"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL101"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006"
+        ]
+      },
+      {
+        "file": "lambda-service-mismatch.json",
+        "bytes": 369,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.403,
+        "risk_score": 27,
+        "tp": [
+          "PL002"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL104"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006"
+        ]
+      },
+      {
+        "file": "passrole-prefix.json",
+        "bytes": 179,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.192,
+        "risk_score": 24,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL002",
+          "PL101"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006"
+        ]
+      },
+      {
+        "file": "full-deny.json",
+        "bytes": 234,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.052,
+        "risk_score": 0,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL001",
+          "PL004"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "partial-deny.json",
+        "bytes": 251,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.15,
+        "risk_score": 61,
+        "tp": [
+          "PL004"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL403"
+        ],
+        "unlabeled": [
+          "PL001"
+        ]
+      },
+      {
+        "file": "kms-context-guard.json",
+        "bytes": 261,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.129,
+        "risk_score": 58,
+        "tp": [
+          "PL005"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL006"
+        ],
+        "unlabeled": [
+          "PL001"
+        ]
+      },
+      {
+        "file": "exclude-monitoring-actions.json",
+        "bytes": 207,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.256,
+        "risk_score": 73,
+        "tp": [
+          "PL402",
+          "PL403"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL401"
+        ],
+        "unlabeled": [
+          "PL001"
+        ]
+      },
+      {
+        "file": "exclude-studio-only.json",
+        "bytes": 174,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.277,
+        "risk_score": 79,
+        "tp": [
+          "PL008",
+          "PL301",
+          "PL303"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL101"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006",
+          "PL302"
+        ]
+      },
+      {
+        "file": "invalid-effect.json",
+        "bytes": 99,
+        "valid": false,
+        "expected_valid": false,
+        "error": "Statement 0 must have Effect Allow or Deny.",
+        "analysis_ms": 0.02,
+        "risk_score": null,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [],
+        "unlabeled": []
+      },
+      {
+        "file": "invalid-both-actions.json",
+        "bytes": 134,
+        "valid": false,
+        "expected_valid": false,
+        "error": "Statement 0 must have exactly one action field.",
+        "analysis_ms": 0.017,
+        "risk_score": null,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [],
+        "unlabeled": []
+      },
+      {
+        "file": "invalid-no-resource.json",
+        "bytes": 77,
+        "valid": false,
+        "expected_valid": false,
+        "error": "Statement 0 must have exactly one resource field.",
+        "analysis_ms": 0.013,
+        "risk_score": null,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [],
+        "unlabeled": []
+      },
+      {
+        "file": "ec2-readonly-v5.json",
+        "bytes": 606,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.832,
+        "risk_score": 5,
+        "tp": [
+          "PL001"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL403"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "aws-AmazonSageMakerFullAccess.json",
+        "bytes": 13719,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 16.833,
+        "risk_score": 79,
+        "tp": [
+          "PL002",
+          "PL008"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL401"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL004",
+          "PL005",
+          "PL006",
+          "PL301",
+          "PL302",
+          "PL303"
+        ]
+      },
+      {
+        "file": "aws-ReadOnlyAccess.json",
+        "bytes": 106053,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 214.999,
+        "risk_score": 61,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL401",
+          "PL403"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL004"
+        ]
+      }
+    ]
+  },
+  "holdout": {
+    "cases": 8,
+    "accepted": 8,
+    "parsing_success_rate": 1.0,
+    "validation_accuracy": 1.0,
+    "median_ms": 0.1725,
+    "max_ms": 0.31,
+    "tp": 6,
+    "fp": 0,
+    "fn": 0,
+    "tn": 10,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "per_rule": {
+      "PL001": {
+        "tp": 1,
+        "accuracy": 1.0
+      },
+      "PL005": {
+        "tn": 1,
+        "tp": 1,
+        "accuracy": 1.0
+      },
+      "PL201": {
+        "tn": 3,
+        "accuracy": 1.0
+      },
+      "PL202": {
+        "tp": 1,
+        "accuracy": 1.0
+      },
+      "PL203": {
+        "tn": 2,
+        "tp": 1,
+        "accuracy": 1.0
+      },
+      "PL401": {
+        "tp": 1,
+        "tn": 1,
+        "accuracy": 1.0
+      },
+      "PL402": {
+        "tn": 1,
+        "accuracy": 1.0
+      },
+      "PL403": {
+        "tn": 2,
+        "tp": 1,
+        "accuracy": 1.0
+      }
+    },
+    "details": [
+      {
+        "file": "external-trust.json",
+        "bytes": 207,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.113,
+        "risk_score": 22,
+        "tp": [
+          "PL202"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL201",
+          "PL203"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "github-pinned.json",
+        "bytes": 429,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.099,
+        "risk_score": 0,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL201",
+          "PL203"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "github-loose.json",
+        "bytes": 400,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.122,
+        "risk_score": 48,
+        "tp": [
+          "PL203"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL201"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "cloudtrail-stop-logging.json",
+        "bytes": 207,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.243,
+        "risk_score": 58,
+        "tp": [
+          "PL401"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL403"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "kms-key-removal.json",
+        "bytes": 154,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.185,
+        "risk_score": 61,
+        "tp": [
+          "PL403"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL005"
+        ],
+        "unlabeled": [
+          "PL001"
+        ]
+      },
+      {
+        "file": "named-assume-role.json",
+        "bytes": 183,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.16,
+        "risk_score": 0,
+        "tp": [],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL402"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "config-stop-denied.json",
+        "bytes": 354,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.31,
+        "risk_score": 40,
+        "tp": [
+          "PL001"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL401"
+        ],
+        "unlabeled": []
+      },
+      {
+        "file": "unscoped-batch-secret-read.json",
+        "bytes": 165,
+        "valid": true,
+        "expected_valid": true,
+        "error": null,
+        "analysis_ms": 0.206,
+        "risk_score": 29,
+        "tp": [
+          "PL005"
+        ],
+        "fn": [],
+        "fp": [],
+        "tn": [
+          "PL403"
+        ],
+        "unlabeled": [
+          "PL001",
+          "PL006"
+        ]
+      }
+    ]
+  }
+}
