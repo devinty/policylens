@@ -51,9 +51,19 @@
   <p class="supporting">Rules review individual Allow statements. Effective access depends on conditions, explicit denies, and other policy layers.</p>
   {% if report.findings %}
   <p class="supporting">Adapt the example actions, resources, and conditions to your workload. Preserve any existing restrictions and review each change before applying it.</p>
-  <ul class="findings-list">
+  <div id="findings-tools" class="findings-tools" hidden>
+    <label for="finding-severity" class="field-label">Filter by severity</label>
+    <select id="finding-severity" class="field" aria-controls="finding-list">
+      <option value="">All severities</option>
+      {% for severity in report.severity_summary %}
+      <option value="{{ severity }}">{{ severity }}</option>
+      {% endfor %}
+    </select>
+    <p id="finding-count" class="supporting" role="status"></p>
+  </div>
+  <ul id="finding-list" class="findings-list">
     {% for finding in report.findings %}
-    <li class="card finding">
+    <li class="card finding" data-severity="{{ finding.severity }}">
       <div class="finding-header">
         <h3 class="finding-title">{{ finding.title }}</h3>
         <span class="badge {{ badge_styles[finding.severity] }}">{{ finding.severity }}</span>
@@ -64,10 +74,15 @@
       <details class="example">
         <summary class="example-summary">Example IAM policy</summary>
         <pre class="code-block"><code>{{ finding.fix_snippet }}</code></pre>
+        <div class="actions example-actions" hidden>
+          <button type="button" class="button button-outlined">Copy example</button>
+          <span class="supporting" role="status"></span>
+        </div>
       </details>
     </li>
     {% endfor %}
   </ul>
+  <script src="{{ url_for('static', filename='report.js') }}" defer></script>
   {% else %}
   <p class="card supporting empty-state">The current rules found no issues in this policy.</p>
   {% endif %}

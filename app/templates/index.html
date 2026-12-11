@@ -24,7 +24,7 @@
     <div>
       <label for="policy" class="field-label">Paste policy JSON</label>
       <textarea id="policy" name="policy" rows="10" spellcheck="false" autocomplete="off"
-                aria-describedby="input-limit policy-size"
+                aria-describedby="input-limit policy-size policy-status"
                 class="field editor"
                 placeholder='{"Version": "2012-10-17", "Statement": [...]}'></textarea>
       <p id="policy-size" class="supporting" data-max-bytes="{{ config.MAX_POLICY_BYTES }}" hidden></p>
@@ -32,9 +32,13 @@
     <div class="upload-field">
       <label for="policy-file" class="field-label">Or upload a JSON file</label>
       <input id="policy-file" name="policy_file" type="file" accept=".json,application/json"
-             aria-describedby="input-limit"
+             aria-describedby="input-limit policy-status"
              class="file-input">
       <p id="input-limit" class="supporting">One UTF-8 JSON policy, up to 64 KiB.</p>
+    </div>
+    <div id="policy-tools" class="actions" hidden>
+      <button id="check-json" type="button" class="button button-outlined">Check pasted JSON</button>
+      <p id="policy-status" class="supporting" role="status"></p>
     </div>
     <button type="submit" class="button button-filled">Analyze policy</button>
   </form>

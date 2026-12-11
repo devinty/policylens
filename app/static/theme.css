@@ -64,7 +64,8 @@ button, input, select, textarea { font: inherit; }
 .upload-field { padding-top: 1rem; border-top: 1px solid var(--outline-variant); }
 .file-input { width: 100%; font-size: .875rem; }
 .supporting, .privacy, .finding-meta { color: var(--on-surface-variant); font-size: .875rem; margin-top: .5rem; }
-.supporting[data-over-limit] { color: var(--error); }
+.supporting[data-error] { color: var(--error); }
+.supporting:empty { margin: 0; }
 
 .button, .file-input::file-selector-button {
   display: inline-flex;
@@ -118,12 +119,14 @@ button, input, select, textarea { font: inherit; }
 .remediation-list { padding-left: 1.5rem; margin-bottom: 0; }
 .findings-list { display: grid; gap: .75rem; padding: 0; list-style: none; }
 .finding { min-width: 0; }
+.findings-tools { max-width: 18rem; margin-top: 1rem; }
 .finding-header { justify-content: space-between; }
 .finding-title { font-size: 1rem; overflow-wrap: anywhere; }
 .finding-meta { overflow-wrap: anywhere; }
 .finding-copy, .explanation { margin-top: .5rem; }
 .example-summary { cursor: pointer; color: var(--primary); font-weight: 600; }
 .code-block { overflow-x: auto; margin-top: .5rem; padding: 1rem; border-radius: 12px; background: var(--surface-container); }
+.example-actions { margin-top: .75rem; }
 
 @media (max-width: 42rem) {
   .score-panel { grid-template-columns: 1fr; }
