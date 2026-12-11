@@ -65,16 +65,7 @@
       border: 1px solid #253b58;
       box-shadow: 0 16px 35px #101d3022;
     }
-    .demo-frame { padding: clamp(1.1rem, 4vw, 1.85rem); }
-    .demo h2 { font-size: 1.15rem; line-height: 1.25; }
-    .score-label { margin-top: 1rem; color: #b9cbe2; font-size: .85rem; }
-    .score { color: #a8d7ff; font-size: 2.6rem; line-height: 1.15; font-weight: 750; }
-    .score span { font-size: .95rem; color: #b9cbe2; }
-    .finding { margin-top: 1rem; border: 1px solid #3c526f; border-radius: .6rem; padding: .8rem; }
-    .finding p + p { margin-top: .3rem; }
-    .finding h3 { font-size: .95rem; }
-    .finding p { color: #cbd9e9; font-size: .86rem; }
-    .severity { display: inline-block; margin-bottom: .35rem; color: #ffd9aa; font-size: .78rem; font-weight: 750; }
+    .demo img { display: block; width: 100%; height: auto; }
     figcaption { background: #1b2c43; padding: .65rem 1.1rem; color: #d4e0f0; font-size: .82rem; }
     .benefits {
       display: grid;
@@ -135,20 +126,9 @@
         <a class="button" href="#waitlist">Join the waitlist</a>
       </div>
       <figure class="demo" aria-labelledby="demo-caption">
-        <!-- Replace the mock report with a screenshot when a demo image is available. -->
-        <div class="demo-frame">
-          <h2>Policy risk report</h2>
-          <dl>
-            <dt class="score-label">Risk score</dt>
-            <dd class="score">30<span> / 100</span></dd>
-          </dl>
-          <div class="finding">
-            <span class="severity">High</span>
-            <h3>Unscoped SageMaker training job creation</h3>
-            <p>Limit training jobs to your project’s job name prefix.</p>
-          </div>
-        </div>
-        <figcaption id="demo-caption">Demo screenshot placeholder</figcaption>
+        <img src="media/risk-report.png" width="1280" height="960"
+             alt="PolicyLens report showing the risk score, severity totals, and IAM findings">
+        <figcaption id="demo-caption">Report generated from a synthetic IAM policy</figcaption>
       </figure>
     </section>
     <section class="benefits" aria-label="Benefits">

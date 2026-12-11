@@ -4,7 +4,9 @@ PolicyLens reviews AWS IAM permissions policies for AI and ML workloads. It
 helps small teams triage broad access to Bedrock models, SageMaker training jobs,
 S3 training data, KMS keys, and Secrets Manager.
 
-> **Screenshot placeholder:** Policy risk report for `tests/fixtures/bad-policy.json`.
+![PolicyLens risk report for the synthetic bad-policy fixture](docs/media/risk-report.png)
+
+[Watch the one-minute local demo](docs/media/policylens-demo.mp4).
 
 ## Features
 
@@ -150,7 +152,7 @@ jobs:
 | ID | Flags | Severity |
 | --- | --- | --- |
 | PL001 | Wildcard actions or resources, or exclusion-based permissions | Low–Critical |
-| PL002 | `iam:PassRole` with `Resource: "*"` | Medium–High |
+| PL002 | Broad `iam:PassRole` on `*` or wildcard role ARNs | Medium–High |
 | PL003 | IAM permission or credential changes, such as policy attachment or version changes | High |
 | PL004 | Broad S3 permissions or data access across all buckets | High |
 | PL005 | `secretsmanager:GetSecretValue` or `kms:Decrypt` without named resources | High |
@@ -160,6 +162,9 @@ jobs:
 | PL101–PL105 | Broad PassRole paired with SageMaker training, processing, notebooks, Lambda creation, or Bedrock agent creation | High |
 | PL201–PL203 | Trust wildcard, cross-account external ID, and GitHub OIDC subject checks | Medium–High |
 | PL301–PL305 | Broad notebook URL, endpoint, processing, agent, and invocation logging permissions | High |
+| PL401 | CloudTrail, GuardDuty, or AWS Config shutdown or deletion permissions | High |
+| PL402 | `sts:AssumeRole` without a role name boundary | High |
+| PL403 | Selected destructive EC2, RDS, S3 bucket, or KMS key actions on `*` | High |
 
 The analyzer reviews grants within the supplied policy. It flags `NotAction` and
 `NotResource` without expanding their complements. Effective access depends on
@@ -175,6 +180,22 @@ Each term counts findings at that severity. A rule contributes at most one
 finding per statement, and different rules can flag the same statement. One
 High and two Low findings score 30. Zero findings score 0. Use the score to
 triage findings.
+
+## Limitations
+
+- The 64 KiB input cap excludes some published policies. AWS's managed
+  `ReadOnlyAccess` exceeded it in the public-policy evaluation.
+- Wildcard rules can flag intentional read-only or administrative policies.
+  The score helps triage findings and does not represent effective access.
+- IAM evaluation is partial. Resource policies, SCPs, permission boundaries,
+  session policies, role trust, and unsupported conditions can change the outcome.
+- Cross-statement findings report prerequisites visible in the input policy.
+  They do not verify a reachable escalation in AWS.
+- The provider budget limits LLM calls per host. Analysis and export still
+  need independent traffic controls on a public deployment.
+
+See the [public-policy evaluation](docs/policy-evaluation.md),
+[rule guide](docs/rule-guide.md), and [application threat model](docs/threat-model.md).
 
 ## Privacy
 
