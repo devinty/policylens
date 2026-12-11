@@ -51,16 +51,51 @@ def test_scores_and_summary() -> None:
     assert sum(good.severity_summary.values()) == 0
 
 
-@pytest.mark.parametrize(("count", "expected"), [(1, 10), (9, 90), (10, 100), (11, 100)])
+@pytest.mark.parametrize(("count", "expected"), [(1, 5), (19, 95), (20, 100), (21, 100)])
 def test_risk_score_counts_each_finding_and_caps(count: int, expected: int) -> None:
     policy = {"Statement": [
         {"Effect": "Allow", "Action": "s3:ListAllMyBuckets", "Resource": "*"}
         for _ in range(count)
     ]}
     report = analyze_policy(json.dumps(policy))
-    assert report.severity_summary == {"Critical": 0, "High": 0, "Medium": count, "Low": 0}
+    assert report.severity_summary == {"Critical": 0, "High": 0, "Medium": 0, "Low": count}
     assert len(report.findings) == count
     assert report.risk_score == expected
+
+
+def test_ec2_read_only_metadata_scores_twenty():
+    actions = [
+        ["ec2:Describe*", "ec2:GetSecurityGroupsForVpc"],
+        "elasticloadbalancing:Describe*",
+        ["cloudwatch:ListMetrics", "cloudwatch:GetMetricStatistics", "cloudwatch:Describe*"],
+        "autoscaling:Describe*",
+    ]
+    report = analyze_policy(json.dumps({"Statement": [
+        {"Effect": "Allow", "Action": action, "Resource": "*"} for action in actions
+    ]}))
+    assert report.risk_score == 20
+    assert [(finding.id, finding.severity) for finding in report.findings] == [("PL001", "Low")] * 4
+
+
+@pytest.mark.parametrize(("actions", "wildcard_severity", "sensitive_rule"), [
+    (["rds:List*"], "Low", None),
+    (["s3:GetBucket*"], "Low", None),
+    (["cloudwatch:GetMetric*"], "Low", None),
+    (["ec2:Get*"], "High", None),
+    (["ec2:Describe*", "ec2:TerminateInstances"], "High", "PL403"),
+    (["s3:GetObject"], "Medium", "PL004"),
+    (["s3:Get*"], "High", "PL004"),
+    (["secretsmanager:GetSecretValue"], "Medium", "PL005"),
+    (["secretsmanager:Describe*", "secretsmanager:Get*"], "High", "PL005"),
+])
+def test_metadata_wildcards_keep_sensitive_reads_and_mixed_grants(actions, wildcard_severity, sensitive_rule):
+    report = analyze_policy(json.dumps({"Statement": {
+        "Effect": "Allow", "Action": actions, "Resource": "*",
+    }}))
+    severities = {finding.id: finding.severity for finding in report.findings}
+    assert severities["PL001"] == wildcard_severity
+    if sensitive_rule:
+        assert severities[sensitive_rule] == "High"
 
 
 @pytest.mark.parametrize(("rule_id", "action"), [

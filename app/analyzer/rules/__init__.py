@@ -96,6 +96,30 @@ EXAMPLE_TRAINING_BUCKET = "arn:aws:s3:::policylens-example-data"
 EXAMPLE_SECRET = "arn:aws:secretsmanager:us-east-1:123456789012:secret:demo-training-AbCdEf"
 EXAMPLE_KMS_KEY = "arn:aws:kms:us-east-1:123456789012:key/11111111-2222-4333-8444-555555555555"
 
+# Only recognize Get families whose names identify metadata or monitoring
+# reads. A service-wide Get* can also retrieve payloads or credentials.
+METADATA_GET_PREFIXES = (
+    "cloudwatch:getmetric",
+    "elasticloadbalancing:get",
+    "s3:getbucket",
+)
+METADATA_GET_ACTIONS = {
+    "ec2:getsecuritygroupsforvpc",
+    "secretsmanager:getresourcepolicy",
+    "tag:getresources",
+    "tag:gettagkeys",
+    "tag:gettagvalues",
+}
+
+
+def _metadata_action(action: str) -> bool:
+    _, _, operation = action.partition(":")
+    return (
+        operation.startswith(("describe", "list"))
+        or action.startswith(METADATA_GET_PREFIXES)
+        or action in METADATA_GET_ACTIONS
+    )
+
 
 def wildcard_permissions(statement: Statement) -> RuleMatch | None:
     """Flag action and resource patterns and complement grants."""
@@ -108,13 +132,18 @@ def wildcard_permissions(statement: Statement) -> RuleMatch | None:
     )
     if not (broad_actions or broad_resources):
         return None
+    metadata_only = (
+        not statement.excludes_actions and not statement.excludes_resources
+        and all(_metadata_action(action) for action in statement.actions)
+    )
     severity: Severity = "Low"
-    if "*" in statement.actions and not statement.excludes_actions and statement.all_resources:
-        severity = "Critical"
-    elif broad_actions or statement.excludes_resources:
-        severity = "High"
-    elif statement.all_resources:
-        severity = "Medium"
+    if not metadata_only:
+        if "*" in statement.actions and not statement.excludes_actions and statement.all_resources:
+            severity = "Critical"
+        elif broad_actions or statement.excludes_resources:
+            severity = "High"
+        elif statement.all_resources:
+            severity = "Medium"
     return RuleMatch(
         "PL001", "Wildcard or exclusion-based permissions", severity,
         "Patterns and exclusions can cover actions or resources beyond the workload's needs.",
