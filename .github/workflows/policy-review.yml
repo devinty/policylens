@@ -1,0 +1,26 @@
+name: PolicyLens pull request review
+on:
+  workflow_call:
+    inputs:
+      policy:
+        description: Repository-relative path to the IAM policy
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/policy-review
+        with:
+          policy: ${{ inputs.policy }}
+      - name: Save SARIF
+        if: ${{ !cancelled() && hashFiles('policylens.sarif') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: policylens-sarif
+          path: policylens.sarif
