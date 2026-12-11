@@ -37,6 +37,25 @@ class Statement:
             and not any(fnmatchcase(name, pattern) for pattern in self.blocked_actions)
         )
 
+    def includes_named_action(self, action: str) -> bool:
+        """Test only the supplied action, without expanding NotAction."""
+        if not self.excludes_actions:
+            return self.allows_action(action)
+        return not any(fnmatchcase(action.lower(), pattern) for pattern in self.actions)
+
+    def leaves_resource_type_open(self, service: str, kind: str) -> bool:
+        """Detect NotResource exclusions that name only other types in this service."""
+        if not self.excludes_resources:
+            return False
+        for resource in self.resources:
+            arn = _arn_parts(resource)
+            if len(arn) != 6 or arn[0] != "arn" or arn[2] != service:
+                return False
+            excluded_type, separator, _ = arn[5].partition("/")
+            if not separator or excluded_type == kind or not re.fullmatch(r"[a-z0-9-]+", excluded_type):
+                return False
+        return True
+
     @property
     def all_resources(self) -> bool:
         return not self.excludes_resources and "*" in self.resources
@@ -107,7 +126,10 @@ def wildcard_permissions(statement: Statement) -> RuleMatch | None:
 
 def unrestricted_pass_role(statement: Statement) -> RuleMatch | None:
     """Flag PassRole grants without a role ARN boundary."""
-    if statement.all_resources and statement.allows_action("iam:PassRole"):
+    all_roles = statement.all_resources or any(
+        resource in ("*", "role/*") for resource in statement.resource_ids("iam")
+    )
+    if all_roles and statement.allows_action("iam:PassRole"):
         return RuleMatch(
             "PL002", "PassRole on all roles", "High",
             "A workload with service configuration permissions may pass a more privileged role.",
@@ -325,9 +347,10 @@ def unscoped_bedrock_invocation(statement: Statement) -> RuleMatch | None:
 
 def unscoped_training_job_creation(statement: Statement) -> RuleMatch | None:
     """Flag SageMaker training job creation without a job name boundary."""
-    all_jobs = statement.all_resources or any(
-        resource_id in ("*", "training-job/*")
-        for resource_id in statement.resource_ids("sagemaker")
+    all_jobs = (
+        statement.all_resources
+        or statement.leaves_resource_type_open("sagemaker", "training-job")
+        or any(resource_id in ("*", "training-job/*") for resource_id in statement.resource_ids("sagemaker"))
     )
     if all_jobs and statement.allows_action(TRAINING_ACTION):
         return RuleMatch(
@@ -351,9 +374,9 @@ def ai_workload_permissions(statement: Statement) -> Iterator[RuleMatch]:
         if not matched:
             continue
         broad = statement.all_resources or (
-            kind is not None and any(
+            kind is not None and (statement.leaves_resource_type_open(service, kind) or any(
                 resource in ("*", f"{kind}/*") for resource in statement.resource_ids(service)
-            )
+            ))
         )
         if broad:
             yield RuleMatch(
@@ -393,6 +416,77 @@ AI_WORKLOAD_CHECKS = (
 )
 
 
+MONITORING_CHANGES = (
+    "cloudtrail:StopLogging",
+    "cloudtrail:DeleteTrail",
+    "cloudtrail:StopEventDataStoreIngestion",
+    "cloudtrail:DeleteEventDataStore",
+    "guardduty:DeleteDetector",
+    "guardduty:UpdateDetector",
+    "config:StopConfigurationRecorder",
+    "config:DeleteConfigurationRecorder",
+    "config:DeleteDeliveryChannel",
+)
+
+DESTRUCTIVE_ACTIONS = (
+    "ec2:TerminateInstances",
+    "ec2:DeleteVolume",
+    "ec2:DeleteSnapshot",
+    "rds:DeleteDBInstance",
+    "rds:DeleteDBCluster",
+    "rds:DeleteDBSnapshot",
+    "rds:DeleteDBClusterSnapshot",
+    "s3:DeleteBucket",
+    "kms:ScheduleKeyDeletion",
+    "kms:DisableKey",
+)
+
+
+def monitoring_shutdown(statement: Statement) -> RuleMatch | None:
+    matched = [action for action in MONITORING_CHANGES if statement.includes_named_action(action)]
+    if not matched:
+        return None
+    return RuleMatch(
+        "PL401", "Security monitoring can be disabled", "High",
+        "These permissions can interrupt audit collection or threat detection: " + ", ".join(matched) + ".",
+        "Remove monitoring shutdown permissions from workload roles. Keep them in a separately "
+        "controlled security administration role.",
+        _policy_example(_allow(
+            ["cloudtrail:DescribeTrails", "guardduty:ListDetectors", "config:DescribeConfigurationRecorders"],
+            "*",
+        )),
+    )
+
+
+def unscoped_assume_role(statement: Statement) -> RuleMatch | None:
+    broad = statement.all_resources or any(
+        resource in ("*", "role/*") for resource in statement.resource_ids("iam")
+    )
+    if not broad or not statement.includes_named_action("sts:AssumeRole"):
+        return None
+    return RuleMatch(
+        "PL402", "AssumeRole without a role name boundary", "High",
+        "The caller can request sessions for any matching role whose trust policy permits assumption.",
+        "List the exact roles the caller needs and review those roles' trust policies.",
+        _policy_example(_allow("sts:AssumeRole", EXAMPLE_TRAINING_ROLE)),
+    )
+
+
+def unscoped_destructive_actions(statement: Statement) -> RuleMatch | None:
+    if not statement.all_resources:
+        return None
+    matched = [action for action in DESTRUCTIVE_ACTIONS if statement.includes_named_action(action)]
+    if not matched:
+        return None
+    return RuleMatch(
+        "PL403", "Destructive operations on all resources", "High",
+        "These actions can remove infrastructure, data, or key access: " + ", ".join(matched) + ".",
+        "Remove destructive operations from workload roles or grant them separately on named resources "
+        "that the operator is responsible for.",
+        _policy_example(_allow("s3:DeleteBucket", EXAMPLE_TRAINING_BUCKET)),
+    )
+
+
 RULES = (
     wildcard_permissions,
     unrestricted_pass_role,
@@ -402,4 +496,7 @@ RULES = (
     missing_context_conditions,
     unscoped_bedrock_invocation,
     unscoped_training_job_creation,
+    monitoring_shutdown,
+    unscoped_assume_role,
+    unscoped_destructive_actions,
 )

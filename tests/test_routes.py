@@ -75,7 +75,7 @@ def test_repeated_findings_keep_large_upload_report_compact(client: FlaskClient)
         data={"policy_file": (io.BytesIO(content.ljust(MAX_POLICY_BYTES)), "policy.json")},
     )
     assert response.status_code == 200
-    assert response.data.count(b'data-match-count="1393"') == 8
+    assert response.data.count(b'data-match-count="1393"') == 11
     assert "Statements 1–1393" in response.get_data(as_text=True)
     assert len(response.data) < MAX_POLICY_BYTES
 
@@ -83,7 +83,7 @@ def test_repeated_findings_keep_large_upload_report_compact(client: FlaskClient)
                      response.get_data(as_text=True), re.DOTALL)
     assert form is not None
     markdown = unescape(form[1])
-    assert markdown.count("Example IAM policy:") == 8
+    assert markdown.count("Example IAM policy:") == 11
     assert "- Critical: 1393" in markdown
     assert "Risk score: 100 / 100" in markdown
 

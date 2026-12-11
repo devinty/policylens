@@ -44,7 +44,7 @@ def test_scores_and_summary() -> None:
     bad = analyze_policy(data)
     assert bad == analyze_policy(data.decode())
     assert bad.risk_score == 100
-    assert bad.severity_summary == {"Critical": 1, "High": 13, "Medium": 10, "Low": 2}
+    assert bad.severity_summary == {"Critical": 1, "High": 16, "Medium": 10, "Low": 2}
     good = analyze_policy((FIXTURES / "good-policy.json").read_bytes())
     assert good.risk_score == 0
     assert good.findings == ()
@@ -110,12 +110,13 @@ def test_single_statement(action: str, resource: str, ids: set[str]) -> None:
 
 def test_deny_and_exclusions() -> None:
     report = analyze_policy(json.dumps({"Statement": [
-        {"Effect": "Deny", "Action": "*", "Resource": "*"},
+        {"Effect": "Deny", "Action": "*", "Resource": "*",
+         "Condition": {"Bool": {"aws:MultiFactorAuthPresent": "true"}}},
         {"Effect": "Allow", "NotAction": "iam:PassRole", "Resource": "*"},
         {"Effect": "Allow", "Action": "kms:Decrypt", "NotResource": "arn:aws:kms:us-east-1:123456789012:key/demo"},
     ]}))
     assert [(item.id, item.statement_index) for item in report.findings] == [
-        ("PL001", 1), ("PL001", 2), ("PL006", 2),
+        ("PL001", 1), ("PL401", 1), ("PL402", 1), ("PL403", 1), ("PL001", 2), ("PL006", 2),
     ]
 
 
@@ -218,3 +219,67 @@ def test_invalid_policy(policy: str | bytes) -> None:
 def test_size_limit_counts_utf8_bytes() -> None:
     with pytest.raises(PolicyValidationError, match="64 KiB"):
         analyze_policy("é" * (MAX_POLICY_BYTES // 2 + 1))
+
+
+@pytest.mark.parametrize(("rule", "action", "resource", "expected"), [
+    ("PL401", "cloudtrail:StopLogging", "arn:aws:cloudtrail:us-east-1:123456789012:trail/audit", True),
+    ("PL401", "guardduty:DeleteDetector", "*", True),
+    ("PL401", "config:StopConfigurationRecorder", "*", True),
+    ("PL401", "cloudtrail:StartLogging", "*", False),
+    ("PL401", "guardduty:GetDetector", "*", False),
+    ("PL401", "config:StartConfigurationRecorder", "*", False),
+    ("PL402", "STS:AssumeRole", "*", True),
+    ("PL402", "sts:AssumeRole", "arn:aws:iam::123456789012:role/*", True),
+    ("PL402", "sts:AssumeRole", "arn:aws:iam::123456789012:role/approved", False),
+    ("PL402", "sts:GetCallerIdentity", "*", False),
+    ("PL403", "ec2:TerminateInstances", "*", True),
+    ("PL403", "rds:DeleteDBCluster", "*", True),
+    ("PL403", "s3:DeleteBucket", "*", True),
+    ("PL403", "kms:ScheduleKeyDeletion", "*", True),
+    ("PL403", "s3:DeleteBucket", "arn:aws:s3:::approved-bucket", False),
+    ("PL403", "ec2:DescribeInstances", "*", False),
+])
+def test_security_and_destructive_rules(rule, action, resource, expected):
+    statement = {"Effect": "Allow", "Action": action, "Resource": resource}
+    report = analyze_policy(json.dumps({"Statement": statement}))
+    assert any(item.id == rule and item.severity == "High" for item in report.findings) == expected
+    denied = statement | {"Effect": "Deny"}
+    assert not analyze_policy(json.dumps({"Statement": [statement, denied]})).findings
+
+
+def test_power_user_action_exclusions_leave_named_high_risks():
+    statement = {"Effect": "Allow", "NotAction": ["iam:*", "organizations:*", "account:*"], "Resource": "*"}
+    report = analyze_policy(json.dumps({"Statement": statement}))
+    assert {"PL401", "PL402", "PL403"} <= {finding.id for finding in report.findings}
+    statement["NotAction"] += ["cloudtrail:*", "guardduty:*", "config:*", "sts:AssumeRole",
+                               "ec2:*", "rds:*", "s3:*", "kms:*"]
+    report = analyze_policy(json.dumps({"Statement": statement}))
+    assert not ({"PL401", "PL402", "PL403"} & {finding.id for finding in report.findings})
+
+
+def test_unconditional_deny_all_covers_exclusions():
+    report = analyze_policy(json.dumps({"Statement": [
+        {"Effect": "Allow", "NotAction": "iam:*", "Resource": "*"},
+        {"Effect": "Allow", "Action": "kms:Decrypt", "NotResource": "arn:aws:kms:us-east-1:123456789012:key/demo"},
+        {"Effect": "Deny", "Action": "*", "Resource": "*"},
+    ]}))
+    assert not report.findings
+
+
+def test_sagemaker_notresource_only_excludes_studio_resources():
+    statement = {"Effect": "Allow", "Action": "sagemaker:*",
+                 "NotResource": ["arn:aws:sagemaker:*:*:domain/*", "arn:aws:sagemaker:*:*:app/*"]}
+    report = analyze_policy(json.dumps({"Statement": statement}))
+    assert {"PL008", "PL301", "PL302", "PL303"} <= {finding.id for finding in report.findings}
+    statement["NotResource"].append("arn:aws:sagemaker:*:*:training-job/*")
+    report = analyze_policy(json.dumps({"Statement": statement}))
+    assert "PL008" not in {finding.id for finding in report.findings}
+
+
+def test_passrole_wildcard_role_path_is_high_unless_service_is_fixed():
+    statement = {"Effect": "Allow", "Action": "iam:PassRole", "Resource": "arn:aws:iam::*:role/*"}
+    assert {f.severity for f in analyze_policy(json.dumps({"Statement": statement})).findings
+            if f.id == "PL002"} == {"High"}
+    statement["Condition"] = {"StringEquals": {"iam:PassedToService": "sagemaker.amazonaws.com"}}
+    assert {f.severity for f in analyze_policy(json.dumps({"Statement": statement})).findings
+            if f.id == "PL002"} == {"Medium"}

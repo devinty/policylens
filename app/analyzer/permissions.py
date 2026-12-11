@@ -46,6 +46,11 @@ def _covers_action(denied: str, allowed: str) -> bool:
 
 def effective_allow(allow: Statement, denies: tuple[Statement, ...]) -> Statement | None:
     """Remove grants only when one explicit Deny covers every allowed resource."""
+    if any(
+        not deny.conditions and not deny.excludes_actions and "*" in deny.actions and deny.all_resources
+        for deny in denies
+    ):
+        return None
     if not denies or allow.excludes_actions or allow.excludes_resources:
         return allow
     resources = tuple(":".join(_arn_parts(resource)) for resource in allow.resources)
