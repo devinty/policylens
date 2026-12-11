@@ -44,7 +44,7 @@ def test_scores_and_summary() -> None:
     bad = analyze_policy(data)
     assert bad == analyze_policy(data.decode())
     assert bad.risk_score == 100
-    assert bad.severity_summary == {"Critical": 1, "High": 12, "Medium": 10, "Low": 2}
+    assert bad.severity_summary == {"Critical": 1, "High": 13, "Medium": 10, "Low": 2}
     good = analyze_policy((FIXTURES / "good-policy.json").read_bytes())
     assert good.risk_score == 0
     assert good.findings == ()

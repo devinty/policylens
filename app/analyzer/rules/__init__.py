@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from ipaddress import ip_network
@@ -25,11 +26,15 @@ class Statement:
     excludes_actions: bool
     excludes_resources: bool
     conditions: dict[str, object]
+    blocked_actions: frozenset[str] = frozenset()
 
     def allows_action(self, action: str) -> bool:
         """Check whether an explicit Action pattern covers the named action."""
-        return not self.excludes_actions and any(
-            fnmatchcase(action.lower(), pattern) for pattern in self.actions
+        name = action.lower()
+        return (
+            not self.excludes_actions
+            and any(fnmatchcase(name, pattern) for pattern in self.actions)
+            and not any(fnmatchcase(name, pattern) for pattern in self.blocked_actions)
         )
 
     @property
@@ -165,7 +170,7 @@ def broad_s3_access(statement: Statement) -> RuleMatch | None:
     )
     all_s3_actions = not statement.excludes_actions and (
         "*" in statement.actions or "s3:*" in statement.actions
-    )
+    ) and not statement.blocked_actions.intersection({"*", "s3:*"})
     if all_s3_actions or (
         all_buckets and any(statement.allows_action(action) for action in S3_DATA_ACTIONS)
     ):
@@ -335,6 +340,57 @@ def unscoped_training_job_creation(statement: Statement) -> RuleMatch | None:
             )),
         )
     return None
+
+
+def ai_workload_permissions(statement: Statement) -> Iterator[RuleMatch]:
+    """Flag service-specific grants to control AI workloads or disable logging."""
+    if "*" in statement.actions and statement.all_resources:
+        return  # PL001 already reports account-wide admin access.
+    for rule_id, title, service, kind, actions, reason, example in AI_WORKLOAD_CHECKS:
+        matched = [action for action in actions if statement.allows_action(action)]
+        if not matched:
+            continue
+        broad = statement.all_resources or (
+            kind is not None and any(
+                resource in ("*", f"{kind}/*") for resource in statement.resource_ids(service)
+            )
+        )
+        if broad:
+            yield RuleMatch(
+                rule_id, title, "High", reason,
+                "Grant this operation only to the intended workload or administration role. "
+                "Restrict resource ARNs wherever the operation supports them.",
+                _policy_example(_allow(
+                    "bedrock:GetModelInvocationLoggingConfiguration" if rule_id == "PL305"
+                    else "bedrock:GetAgent" if "bedrock:CreateAgent" in matched else matched,
+                    example,
+                )),
+            )
+
+
+AI_WORKLOAD_CHECKS = (
+    ("PL301", "Broad SageMaker notebook URL access", "sagemaker", "notebook-instance",
+     ("sagemaker:CreatePresignedNotebookInstanceUrl",),
+     "Presigned notebook access can expose notebook sessions outside the intended project.",
+     "arn:aws:sagemaker:us-east-1:123456789012:notebook-instance/approved-notebook"),
+    ("PL302", "Broad SageMaker endpoint changes", "sagemaker", "endpoint",
+     ("sagemaker:CreateEndpoint", "sagemaker:UpdateEndpoint", "sagemaker:DeleteEndpoint"),
+     "Endpoint changes can replace deployed inference workloads or disrupt serving.",
+     "arn:aws:sagemaker:us-east-1:123456789012:endpoint/approved-endpoint"),
+    ("PL303", "Broad SageMaker processing job creation", "sagemaker", "processing-job",
+     ("sagemaker:CreateProcessingJob",),
+     "Broad processing permissions allow jobs outside the intended project.",
+     "arn:aws:sagemaker:us-east-1:123456789012:processing-job/approved-project-*"),
+    ("PL304", "Broad Bedrock agent management", "bedrock", "agent",
+     ("bedrock:CreateAgent", "bedrock:UpdateAgent", "bedrock:DeleteAgent", "bedrock:CreateAgentActionGroup",
+      "bedrock:UpdateAgentActionGroup", "bedrock:DeleteAgentActionGroup"),
+     "Agent management can change how agents invoke tools or make agents unavailable.",
+     "arn:aws:bedrock:us-east-1:123456789012:agent/EXAMPLE123"),
+    ("PL305", "Bedrock invocation logging can be disabled", "bedrock", None,
+     ("bedrock:DeleteModelInvocationLoggingConfiguration",),
+     "Deleting the configuration stops delivery of Bedrock model invocation logs.",
+     "*"),
+)
 
 
 RULES = (

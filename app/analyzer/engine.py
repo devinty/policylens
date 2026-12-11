@@ -2,12 +2,13 @@
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
-from itertools import groupby
+from itertools import chain, groupby
 from typing import Any
 
-from .rules import RULES, RuleMatch, Severity, Statement
+from .permissions import condition_values, effective_allow, role_paths
+from .rules import RULES, RuleMatch, Severity, Statement, ai_workload_permissions
 
 MAX_POLICY_BYTES = 64 * 1024
 MAX_RISK_SCORE = 100
@@ -29,6 +30,7 @@ class Finding:
     why_it_matters: str
     fix: str
     fix_snippet: str
+    related_statement_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -60,13 +62,13 @@ class Report:
     @cached_property
     def finding_groups(self) -> tuple[FindingGroup, ...]:
         """Group repeated report content while keeping distinct rule variants."""
-        groups: dict[RuleMatch, list[Finding]] = {}
+        groups: dict[tuple[RuleMatch, int | None], list[Finding]] = {}
         for finding in self.findings:
             key = RuleMatch(
                 finding.id, finding.title, finding.severity, finding.why_it_matters,
                 finding.fix, finding.fix_snippet,
             )
-            groups.setdefault(key, []).append(finding)
+            groups.setdefault((key, finding.related_statement_index), []).append(finding)
         return tuple(
             FindingGroup(matches[0], tuple(item.statement_index + 1 for item in matches))
             for matches in groups.values()
@@ -135,8 +137,8 @@ def _validate_statement(raw: Any, index: int) -> tuple[Statement, str | None]:
     ), sid
 
 
-def analyze_policy(policy_json: str | bytes) -> Report:
-    """Review the Allow statements in a JSON permissions policy up to 64 KiB."""
+def policy_statements(policy_json: str | bytes) -> list[dict[str, Any]]:
+    """Decode a policy and return its statement objects."""
     try:
         data = policy_json.encode("utf-8") if isinstance(policy_json, str) else policy_json
         if len(data) > MAX_POLICY_BYTES:
@@ -155,20 +157,56 @@ def analyze_policy(policy_json: str | bytes) -> Report:
     if not isinstance(raw_statements, list) or not raw_statements:
         raise PolicyValidationError("Policy must contain at least one statement.")
 
-    findings: list[Finding] = []
+    if any(not isinstance(statement, dict) for statement in raw_statements):
+        raise PolicyValidationError("Every statement must be an object.")
+    return raw_statements
+
+
+def build_report(findings: list[Finding]) -> Report:
     summary = dict.fromkeys(RISK_WEIGHTS, 0)
-    for index, raw in enumerate(raw_statements):
-        statement, sid = _validate_statement(raw, index)
+    for finding in findings:
+        summary[finding.severity] += 1
+    total = sum(count * RISK_WEIGHTS[severity] for severity, count in summary.items())
+    return Report(tuple(findings), min(MAX_RISK_SCORE, total), summary)
+
+
+def analyze_policy(policy_json: str | bytes) -> Report:
+    """Review grants in a JSON permissions policy up to 64 KiB."""
+    raw_statements = policy_statements(policy_json)
+    statements = [_validate_statement(raw, index) for index, raw in enumerate(raw_statements)]
+    # Limit the expensive comparison to a bounded number of Deny statements.
+    # Unchecked coverage leaves the original finding in place.
+    denies = tuple(
+        statement for raw, (statement, _) in zip(raw_statements, statements)
+        if raw["Effect"] == "Deny" and "Principal" not in raw and "NotPrincipal" not in raw
+    )[:200]
+    findings = []
+    allows = []
+    for index, (raw, (statement, sid)) in enumerate(zip(raw_statements, statements)):
         if raw["Effect"] == "Deny":
             continue
-        for rule in RULES:
-            match = rule(statement)
-            if match:
-                findings.append(Finding(
-                    match.id, match.title, match.severity, index, sid,
-                    match.why_it_matters, match.fix, match.fix_snippet,
-                ))
-                summary[match.severity] += 1
-    weighted_total = sum(count * RISK_WEIGHTS[severity] for severity, count in summary.items())
-    score = min(MAX_RISK_SCORE, weighted_total)
-    return Report(tuple(findings), score, summary)
+        if "Principal" not in raw and "NotPrincipal" not in raw:
+            statement = effective_allow(statement, denies)
+        if statement is None:
+            continue
+        if "Principal" not in raw and "NotPrincipal" not in raw:
+            allows.append((index, statement))
+        services = condition_values(statement.conditions, "iam:PassedToService")
+        matches = chain(
+            filter(None, (rule(statement) for rule in RULES)), ai_workload_permissions(statement),
+        )
+        for match in matches:
+            if match.id == "PL002" and services and all(
+                re.fullmatch(r"[a-z][a-z0-9.-]*\.amazonaws\.com(?:\.cn)?", item) for item in services
+            ):
+                match = replace(match, severity="Medium")
+            findings.append(Finding(
+                match.id, match.title, match.severity, index, sid,
+                match.why_it_matters, match.fix, match.fix_snippet,
+            ))
+    for index, delegate, match in role_paths(allows):
+        findings.append(Finding(
+            match.id, match.title, match.severity, index, statements[index][1],
+            match.why_it_matters, match.fix, match.fix_snippet, delegate,
+        ))
+    return build_report(findings)
