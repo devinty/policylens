@@ -8,27 +8,43 @@ S3 training data, KMS keys, and Secrets Manager.
 
 ## Features
 
-- Paste a policy or upload one UTF-8 JSON file up to 64 KiB. JavaScript shows
-  the pasted policy size as you edit or load a demo.
+- Paste a policy or upload one UTF-8 JSON file up to 64 KiB. Check pasted JSON
+  syntax and see the policy size before submitting.
 - The analyzer and report use a Material 3 theme that follows your light or
   dark appearance setting.
 - Get deterministic findings with severity, affected statement, rationale, and
   an example least-privilege IAM policy.
-- Review a 0–100 risk score and a count of findings by severity.
+- Review a 0–100 risk score, filter findings by severity, and copy example fixes.
 - Download reports as Markdown or PDF.
 - Optionally get a plain-English summary and suggested remediation order from
   OpenAI or Anthropic. The core report works without a key.
 
 ## Quickstart
 
-Run from the repository root in fish with Python 3.12.
+Run from the repository root with Python 3.12. These commands call the
+virtual environment's Python directly, so you can use your usual shell.
 
-```fish
-python3.12 -m venv .venv
-source .venv/bin/activate.fish
-python -m pip install -r requirements.txt
-python -m flask --app app run
+**macOS and Linux**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m flask --app app run
 ```
+
+Use `python3.12` for the first command if `python3 --version` shows a different
+version and Python 3.12 is installed under that name.
+
+**Windows (PowerShell or Command Prompt)**
+
+```text
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m flask --app app run
+```
+
+If your Windows installation uses `python` instead of the `py` launcher,
+run `python -m venv .venv` with Python 3.12.
 
 Open `http://127.0.0.1:5000` and choose **Load demo policy** to select one of
 15 synthetic policies. Each demo explains its main flaw before you run the
@@ -37,11 +53,12 @@ analysis. Upload `tests/fixtures/bad-policy.json` to see all eight rules or use
 **Download PDF** on the results page. Markdown preserves Unicode. PDF uses
 built-in fonts and replaces unsupported glyphs.
 
-Run tests with `python -m pytest -q`. Provider calls are mocked.
+Run tests with `.venv/bin/python -m pytest -q` on macOS or Linux, or
+`.\.venv\Scripts\python.exe -m pytest -q` on Windows. Provider calls are mocked.
 
 ### Docker
 
-```fish
+```text
 docker build -t policylens .
 docker run --rm -p 127.0.0.1:5000:10000 policylens
 ```
