@@ -15,6 +15,7 @@ def create_app() -> Flask:
     app = Flask(__name__)
     # Allow room for multipart headers while keeping uploads under the disk-spool limit.
     app.config.from_mapping(
+        MAX_POLICY_BYTES=MAX_POLICY_BYTES,
         MAX_CONTENT_LENGTH=MAX_POLICY_BYTES + 16 * 1024,
         MAX_FORM_MEMORY_SIZE=MAX_POLICY_BYTES + 16 * 1024,
         MAX_FORM_PARTS=8,
