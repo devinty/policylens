@@ -51,19 +51,19 @@ def test_scores_and_summary() -> None:
     assert sum(good.severity_summary.values()) == 0
 
 
-@pytest.mark.parametrize(("count", "expected"), [(1, 5), (19, 95), (20, 100), (21, 100)])
-def test_risk_score_counts_each_finding_and_caps(count: int, expected: int) -> None:
+@pytest.mark.parametrize("count", [1, 19, 20, 21])
+def test_risk_score_deduplicates_generic_findings(count: int) -> None:
     policy = {"Statement": [
-        {"Effect": "Allow", "Action": "s3:ListAllMyBuckets", "Resource": "*"}
+        {"Effect": "Allow", "Action": "ec2:Describe*", "Resource": "*"}
         for _ in range(count)
     ]}
     report = analyze_policy(json.dumps(policy))
     assert report.severity_summary == {"Critical": 0, "High": 0, "Medium": 0, "Low": count}
     assert len(report.findings) == count
-    assert report.risk_score == expected
+    assert report.risk_score == 5
 
 
-def test_ec2_read_only_metadata_scores_twenty():
+def test_ec2_read_only_metadata_stays_in_low_band():
     actions = [
         ["ec2:Describe*", "ec2:GetSecurityGroupsForVpc"],
         "elasticloadbalancing:Describe*",
@@ -73,7 +73,7 @@ def test_ec2_read_only_metadata_scores_twenty():
     report = analyze_policy(json.dumps({"Statement": [
         {"Effect": "Allow", "Action": action, "Resource": "*"} for action in actions
     ]}))
-    assert report.risk_score == 20
+    assert report.risk_score == 5
     assert [(finding.id, finding.severity) for finding in report.findings] == [("PL001", "Low")] * 4
 
 
@@ -123,7 +123,7 @@ def test_remediation_snippet_keeps_only_matching_action(rule_id: str, action: st
         ("s3:*", "arn:aws:s3:::policylens-example-data", {"PL001", "PL004", "PL006"}),
         ("s3:GetObjectVersion", "*", {"PL001", "PL004"}),
         ("s3:GetObject", "arn:aws:s3:::policylens-example-data/training/*", {"PL001"}),
-        ("s3:ListAllMyBuckets", "*", {"PL001"}),
+        ("s3:ListAllMyBuckets", "*", set()),
         ("KMS:Decryp?", "arn:aws:kms:us-east-1:123456789012:key/*", {"PL001", "PL005", "PL006"}),
         ("kms:Decrypt", "arn:aws:kms:*:123456789012:*", {"PL001", "PL005", "PL006"}),
         ("secretsmanager:GetSecretValue", "*", {"PL001", "PL005", "PL006"}),
@@ -137,10 +137,12 @@ def test_single_statement(action: str, resource: str, ids: set[str]) -> None:
     assert {finding.id for finding in report.findings} == ids
     assert all(finding.statement_index == 0 and finding.statement_sid is None
                for finding in report.findings)
-    assert report.risk_score == sum(
-        report.severity_summary[level] * weight
-        for level, weight in [("High", 20), ("Medium", 10), ("Low", 5)]
-    )
+    if not ids:
+        assert report.risk_score == 0
+    else:
+        from app.analyzer.scoring import BANDS
+        low, high = next(BANDS[level] for level, count in report.severity_summary.items() if count)
+        assert low <= report.risk_score <= high
 
 
 def test_deny_and_exclusions() -> None:
@@ -252,7 +254,7 @@ def test_invalid_policy(policy: str | bytes) -> None:
 
 
 def test_size_limit_counts_utf8_bytes() -> None:
-    with pytest.raises(PolicyValidationError, match="64 KiB"):
+    with pytest.raises(PolicyValidationError, match=f"{MAX_POLICY_BYTES // 1024} KiB"):
         analyze_policy("é" * (MAX_POLICY_BYTES // 2 + 1))
 
 

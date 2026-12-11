@@ -36,6 +36,9 @@ def markdown_report(
             for index, rule_id in enumerate(explanation.remediation_order, start=1)
         )
 
+    if report.coverage_notes:
+        lines.extend(["", "## Coverage", ""])
+        lines.extend(f"- {_markdown_text(note)}" for note in report.coverage_notes)
     lines.extend(["", "## Findings", "",
                   "The report reflects the supplied policy. Effective access can also depend on other policy layers."])
     if report.findings:

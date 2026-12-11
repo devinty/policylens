@@ -5,7 +5,7 @@ import re
 from fnmatch import fnmatchcase
 
 from .engine import (
-    ACTION_PATTERN, Finding, PolicyValidationError, Report, _string_list, build_report,
+    ACTION_PATTERN, MAX_ACTION_LENGTH, Finding, PolicyValidationError, Report, _string_list, build_report,
     analyze_policy, policy_statements,
 )
 from .permissions import condition_values
@@ -25,12 +25,12 @@ def _trust_finding(index: int, sid: str | None, rule_id: str, title: str, severi
                    json.dumps({"Version": "2012-10-17", "Statement": [example]}, indent=2))
 
 
-def analyze_trust(policy_json: str | bytes, account: str | None = None) -> Report:
+def analyze_trust(policy_json: str | bytes, account: str | None = None, *, max_bytes: int | None = None) -> Report:
     """Check role trust statements independently of identity-policy validation."""
     if account is not None and not ACCOUNT.fullmatch(account):
         raise PolicyValidationError("The role account ID must contain 12 digits.")
     findings = []
-    for index, raw in enumerate(policy_statements(policy_json)):
+    for index, raw in enumerate(policy_statements(policy_json, max_bytes=max_bytes)):
         sid = raw.get("Sid")
         conditions = raw.get("Condition", {})
         if raw.get("Effect") not in ("Allow", "Deny") or (
@@ -40,7 +40,7 @@ def analyze_trust(policy_json: str | bytes, account: str | None = None) -> Repor
         ):
             raise PolicyValidationError(f"Statement {index + 1} is not a valid trust statement.")
         actions = tuple(value.lower() for value in _string_list(raw.get("Action"), "Action", index + 1))
-        if not all(ACTION_PATTERN.fullmatch(action) for action in actions):
+        if not all(len(action) <= MAX_ACTION_LENGTH and ACTION_PATTERN.fullmatch(action) for action in actions):
             raise PolicyValidationError(f"Statement {index + 1} contains an invalid action pattern.")
         principal = raw.get("Principal")
         if principal == "*":
@@ -107,11 +107,11 @@ def _grant_key(statement: dict) -> str:
     return json.dumps(fields, sort_keys=True, separators=(",", ":"))
 
 
-def compare_policies(old: bytes, new: bytes) -> Report:
+def compare_policies(old: bytes, new: bytes, *, max_bytes: int | None = None) -> Report:
     """Return new or changed risky grants, independent of statement order and Sids."""
     def indexed(policy: bytes) -> tuple[Report, list[str]]:
-        report = analyze_policy(policy)
-        return report, [_grant_key(statement) for statement in policy_statements(policy)]
+        report = analyze_policy(policy, max_bytes=max_bytes)
+        return report, [_grant_key(statement) for statement in policy_statements(policy, max_bytes=max_bytes)]
 
     def key(finding: Finding, grants: list[str]) -> tuple:
         related = finding.related_statement_index
@@ -121,4 +121,7 @@ def compare_policies(old: bytes, new: bytes) -> Report:
     before, before_grants = indexed(old)
     after, after_grants = indexed(new)
     previous = {key(finding, before_grants) for finding in before.findings}
-    return build_report([finding for finding in after.findings if key(finding, after_grants) not in previous])
+    return build_report(
+        [finding for finding in after.findings if key(finding, after_grants) not in previous],
+        after.coverage_notes,
+    )

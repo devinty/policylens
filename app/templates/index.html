@@ -34,7 +34,7 @@
       <input id="policy-file" name="policy_file" type="file" accept=".json,application/json"
              aria-describedby="input-limit policy-status"
              class="file-input">
-      <p id="input-limit" class="supporting">One UTF-8 JSON policy, up to 64 KiB.</p>
+      <p id="input-limit" class="supporting">One UTF-8 JSON policy, up to {{ config.POLICY_LIMIT_KIB }} KiB.</p>
     </div>
     <div id="policy-tools" class="actions" hidden>
       <button id="check-json" type="button" class="button button-outlined">Check pasted JSON</button>

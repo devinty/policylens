@@ -33,7 +33,7 @@ function showStatus(message, field) {
 
 function checkPastedJson() {
   if (!policyEditor.value.trim()) return "Paste JSON to check its syntax.";
-  if (submittedTextSize() > maxBytes) return "Pasted JSON exceeds the 64 KiB limit.";
+  if (submittedTextSize() > maxBytes) return `Pasted JSON exceeds the ${maxBytes / 1024} KiB limit.`;
   try {
     JSON.parse(policyEditor.value);
   } catch {
@@ -76,7 +76,7 @@ policyEditor.form.addEventListener("submit", (event) => {
     error = file ? "Remove the file or clear the pasted JSON before analyzing." : "Paste JSON or upload one file.";
     field = file ? upload : policyEditor;
   } else if (file && file.size > maxBytes) {
-    error = "The selected file exceeds the 64 KiB limit.";
+    error = `The selected file exceeds the ${maxBytes / 1024} KiB limit.`;
     field = upload;
   } else if (hasText) {
     error = checkPastedJson();

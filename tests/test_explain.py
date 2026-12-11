@@ -126,7 +126,8 @@ def test_route_renders_escaped_explanation_and_keeps_score() -> None:
     response = client.post("/analyze", data={"policy": POLICY})
     assert response.status_code == 200
     assert response.cache_control.no_store
-    assert b"80<span" in response.data
+    from app.analyzer.engine import analyze_policy
+    assert f"{analyze_policy(POLICY).risk_score}<span".encode() in response.data
     assert b"AI explanation" in response.data
     assert response.data.index(b"(PL002)") < response.data.index(b"(PL006)") < response.data.index(b"(PL001)")
     assert b"<script>Unsafe</script>" not in response.data

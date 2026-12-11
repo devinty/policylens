@@ -4,7 +4,7 @@ import json
 import pytest
 
 from app import create_app
-from app.analyzer.engine import analyze_policy
+from app.analyzer.engine import MAX_POLICY_BYTES, analyze_policy
 from app.analyzer.review import analyze_trust, compare_policies
 
 
@@ -104,7 +104,7 @@ def test_review_forms_and_api(monkeypatch):
     assert broken.status_code == 400
     assert broken.json["error"] == "Policy must be valid UTF-8 JSON."
     assert client.post("/api/analyze", data=new).status_code == 415
-    assert client.post("/api/analyze", data=b"x" * 65537, content_type="application/json").status_code == 413
+    assert client.post("/api/analyze", data=b"x" * (MAX_POLICY_BYTES + 1), content_type="application/json").status_code == 413
     trust = policy({"Effect": "Allow", "Action": "sts:AssumeRole", "Principal": "*"})
     response = client.post("/review", data={"mode": "trust", "trust_policy": (io.BytesIO(trust), "trust.json")})
     assert response.status_code == 200

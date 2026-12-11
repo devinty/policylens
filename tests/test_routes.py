@@ -121,7 +121,7 @@ def test_rejects_non_utf8_upload(client: FlaskClient) -> None:
 @pytest.mark.parametrize(("source", "size"), [
     ("paste", MAX_POLICY_BYTES + 1),
     ("upload", MAX_POLICY_BYTES + 1),
-    ("upload", 96 * 1024),
+    ("upload", 384 * 1024),
 ])
 def test_oversize(client: FlaskClient, source: str, size: int) -> None:
     data = (
@@ -131,7 +131,7 @@ def test_oversize(client: FlaskClient, source: str, size: int) -> None:
     response = client.post("/analyze", data=data, content_type="multipart/form-data")
     assert response.status_code == 413
     assert response.cache_control.no_store
-    assert b"Policy JSON must be 64 KiB or less." in response.data
+    assert f"Policy JSON must be {MAX_POLICY_BYTES // 1024} KiB or less.".encode() in response.data
 
 
 def test_statement_identifier_is_escaped(client: FlaskClient) -> None:

@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from .engine import MAX_POLICY_BYTES, PolicyValidationError, analyze_policy
+from .engine import analyze_policy, configured_policy_limit
 from .output import json_report, sarif_report
 from .review import analyze_trust
 
@@ -21,9 +21,11 @@ def main() -> int:
     parser.add_argument("--fail-on-high", action="store_true")
     args = parser.parse_args()
     try:
+        limit = configured_policy_limit()
         with args.policy.open("rb") as source:
-            data = source.read(MAX_POLICY_BYTES + 1)
-        report = analyze_trust(data, args.account) if args.type == "trust" else analyze_policy(data)
+            data = source.read(limit + 1)
+        report = (analyze_trust(data, args.account, max_bytes=limit) if args.type == "trust"
+                  else analyze_policy(data, max_bytes=limit))
         if args.format == "sarif":
             artifact = args.policy.resolve().relative_to(Path.cwd()) if (
                 args.policy.resolve().is_relative_to(Path.cwd())
@@ -36,7 +38,7 @@ def main() -> int:
             args.output.write_text(output, encoding="utf-8")
         else:
             print(output, end="")
-    except (OSError, PolicyValidationError) as error:
+    except (OSError, ValueError) as error:
         print(f"PolicyLens: {error}", file=sys.stderr)
         return 2
     if args.fail_on_high and (report.severity_summary["High"] or report.severity_summary["Critical"]):

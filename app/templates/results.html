@@ -13,6 +13,7 @@
     <a href="{{ url_for('policies.index') }}" class="button">Analyze another policy</a>
     <form action="{{ url_for('policies.export_report') }}" method="post" enctype="multipart/form-data" class="actions">
       <textarea name="report" hidden>{{ export_markdown }}</textarea>
+      {% if export_signature %}<input type="hidden" name="signature" value="{{ export_signature }}">{% endif %}
       <button type="submit" name="format" value="md" class="button button-outlined">Download Markdown</button>
       <button type="submit" name="format" value="pdf" class="button button-outlined">Download PDF</button>
     </form>
@@ -48,6 +49,9 @@
 {% endif %}
 <section aria-labelledby="findings" class="report-section">
   <h2 id="findings" class="section-title">Findings</h2>
+  {% for note in report.coverage_notes %}
+  <p class="supporting">{{ note }}</p>
+  {% endfor %}
   <p class="supporting">The report reflects the supplied policy. Effective access can also depend on other policy layers.</p>
   {% if report.findings %}
   <p class="supporting">Adapt the example actions, resources, and conditions to your workload. Preserve any existing restrictions and review each change before applying it.</p>

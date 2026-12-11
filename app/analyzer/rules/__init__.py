@@ -8,6 +8,8 @@ from fnmatch import fnmatchcase
 from ipaddress import ip_network
 from typing import Literal
 
+from ..metadata import is_listing, wildcard_required
+
 Severity = Literal["Critical", "High", "Medium", "Low"]
 
 
@@ -136,6 +138,11 @@ def wildcard_permissions(statement: Statement) -> RuleMatch | None:
         not statement.excludes_actions and not statement.excludes_resources
         and all(_metadata_action(action) for action in statement.actions)
     )
+    if (
+        metadata_only and statement.resources == ("*",) and not broad_actions
+        and all(is_listing(action) and wildcard_required(action) for action in statement.actions)
+    ):
+        return None
     severity: Severity = "Low"
     if not metadata_only:
         if "*" in statement.actions and not statement.excludes_actions and statement.all_resources:
@@ -258,6 +265,16 @@ def unrestricted_secret_or_decrypt(statement: Statement) -> RuleMatch | None:
         ):
             matched.append(action)
             replacements.append(_allow(action, example_arn))
+    batch = statement.allows_action("secretsmanager:BatchGetSecretValue") and statement.all_resources
+    if batch and not matched:
+        return RuleMatch(
+            "PL005", "Batch secret retrieval permission", "Medium",
+            "BatchGetSecretValue can read multiple secrets when GetSecretValue is also granted "
+            "for those secrets. The supplied statement alone does not establish those grants.",
+            "Remove batch retrieval if the workload needs only individual secrets. "
+            "Limit GetSecretValue to the approved secret ARNs.",
+            _policy_example(_allow("secretsmanager:GetSecretValue", EXAMPLE_SECRET)),
+        )
     if matched:
         return RuleMatch(
             "PL005", "Unrestricted secret reads or decryption", "High",
@@ -291,6 +308,7 @@ SENSITIVE_ACTIONS = (
     TRAINING_ACTION,
     "iam:PassRole",
     "secretsmanager:GetSecretValue",
+    "secretsmanager:BatchGetSecretValue",
     "kms:Decrypt",
     "s3:PutObject",
     "s3:DeleteObject",
