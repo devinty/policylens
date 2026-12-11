@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN python -m pip install --no-cache-dir -r requirements.txt \
+RUN python -m pip install --no-cache-dir -r requirements.txt 'gunicorn>=23,<27' \
     && groupadd --gid 10001 policylens \
     && useradd --uid 10001 --gid 10001 --create-home policylens
 COPY app/ ./app/
