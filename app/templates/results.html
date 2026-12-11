@@ -1,75 +1,75 @@
 {% extends "base.html" %}
 {% block title %}Risk report | PolicyLens{% endblock %}
 {% set badge_styles = {
-  "Critical": "bg-rose-100 text-rose-900",
-  "High": "bg-orange-100 text-orange-900",
-  "Medium": "bg-amber-100 text-amber-900",
-  "Low": "bg-sky-100 text-sky-900"
+  "Critical": "badge-critical",
+  "High": "badge-high",
+  "Medium": "badge-medium",
+  "Low": "badge-low"
 } %}
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-4">
-  <h1 class="text-3xl font-semibold tracking-tight sm:text-5xl">Policy risk report</h1>
-  <div class="flex flex-wrap items-center gap-2">
-    <a href="{{ url_for('policies.index') }}" class="rounded-lg px-3 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Analyze another policy</a>
-    <form action="{{ url_for('policies.export_report') }}" method="post" enctype="multipart/form-data" class="flex flex-wrap gap-2">
+<div class="report-header">
+  <h1 class="page-title">Policy risk report</h1>
+  <div class="actions">
+    <a href="{{ url_for('policies.index') }}" class="button">Analyze another policy</a>
+    <form action="{{ url_for('policies.export_report') }}" method="post" enctype="multipart/form-data" class="actions">
       <textarea name="report" hidden>{{ export_markdown }}</textarea>
-      <button type="submit" name="format" value="md" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:border-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Download Markdown</button>
-      <button type="submit" name="format" value="pdf" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:border-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">Download PDF</button>
+      <button type="submit" name="format" value="md" class="button button-outlined">Download Markdown</button>
+      <button type="submit" name="format" value="pdf" class="button button-outlined">Download PDF</button>
     </form>
   </div>
 </div>
-<section aria-labelledby="risk-score" class="mt-8 grid gap-5 rounded-2xl bg-slate-950 p-6 text-white sm:grid-cols-[1fr_2fr]">
+<section aria-labelledby="risk-score" class="score-panel">
   <div>
-    <h2 id="risk-score" class="text-sm font-medium text-slate-300">Risk score</h2>
-    <p class="mt-2 text-5xl font-semibold tracking-tight tabular-nums">{{ report.risk_score }}<span class="ml-1 text-xl font-medium text-slate-300"> / 100</span></p>
+    <h2 id="risk-score" class="score-label">Risk score</h2>
+    <p class="score-value">{{ report.risk_score }}<span class="score-limit"> / 100</span></p>
   </div>
-  <dl class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+  <dl class="severity-grid">
     {% for severity, count in report.severity_summary.items() %}
-    <div class="rounded-lg bg-slate-900 p-3">
-      <dt class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold {{ badge_styles[severity] }}">{{ severity }}</dt>
-      <dd class="mt-2 text-2xl font-semibold tabular-nums">{{ count }}</dd>
+    <div class="severity-tile">
+      <dt class="badge {{ badge_styles[severity] }}">{{ severity }}</dt>
+      <dd class="severity-count">{{ count }}</dd>
     </div>
     {% endfor %}
   </dl>
 </section>
 {% if explanation %}
-<section aria-labelledby="ai-explanation" class="mt-8 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-  <h2 id="ai-explanation" class="text-xl font-semibold tracking-tight">AI explanation</h2>
-  <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{{ explanation.summary }}</p>
-  <h3 class="mt-4 text-sm font-semibold">Suggested remediation order</h3>
-  <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+<section aria-labelledby="ai-explanation" class="card report-section">
+  <h2 id="ai-explanation" class="section-title">AI explanation</h2>
+  <p class="explanation">{{ explanation.summary }}</p>
+  <h3 class="remediation-title">Suggested remediation order</h3>
+  <ol class="remediation-list">
     {% for rule_id in explanation.remediation_order %}
     <li>{{ finding_titles[rule_id] }} ({{ rule_id }})</li>
     {% endfor %}
   </ol>
 </section>
 {% elif explanation_unavailable %}
-<p class="mt-6 text-sm text-slate-600">The AI explanation is unavailable. The rule-based report appears below.</p>
+<p class="supporting report-section">The AI explanation is unavailable. The rule-based report appears below.</p>
 {% endif %}
-<section aria-labelledby="findings" class="mt-8">
-  <h2 id="findings" class="text-xl font-semibold tracking-tight">Findings</h2>
-  <p class="mt-2 text-sm text-slate-600">Rules review individual Allow statements. Effective access depends on conditions, explicit denies, and other policy layers.</p>
+<section aria-labelledby="findings" class="report-section">
+  <h2 id="findings" class="section-title">Findings</h2>
+  <p class="supporting">Rules review individual Allow statements. Effective access depends on conditions, explicit denies, and other policy layers.</p>
   {% if report.findings %}
-  <p class="mt-2 text-sm text-slate-600">Adapt the example actions, resources, and conditions to your workload. Preserve any existing restrictions and review each change before applying it.</p>
-  <ul class="mt-4 space-y-3">
+  <p class="supporting">Adapt the example actions, resources, and conditions to your workload. Preserve any existing restrictions and review each change before applying it.</p>
+  <ul class="findings-list">
     {% for finding in report.findings %}
-    <li class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div class="flex flex-wrap items-start justify-between gap-2">
-        <h3 class="font-semibold">{{ finding.title }}</h3>
-        <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ badge_styles[finding.severity] }}">{{ finding.severity }}</span>
+    <li class="card finding">
+      <div class="finding-header">
+        <h3 class="finding-title">{{ finding.title }}</h3>
+        <span class="badge {{ badge_styles[finding.severity] }}">{{ finding.severity }}</span>
       </div>
-      <p class="mt-1 text-sm break-all text-slate-600">{{ finding.id }} · Statement {{ finding.statement_index + 1 }}{% if finding.statement_sid %} · {{ finding.statement_sid }}{% endif %}</p>
-      <p class="mt-3 text-sm leading-relaxed text-slate-700">{{ finding.why_it_matters }}</p>
-      <p class="mt-2 text-sm leading-relaxed text-slate-700"><strong class="font-semibold text-slate-900">Least-privilege fix.</strong> {{ finding.fix }}</p>
-      <details class="mt-3">
-        <summary class="cursor-pointer text-sm font-semibold text-sky-800">Example IAM policy</summary>
-        <pre class="mt-2 overflow-x-auto rounded-lg bg-slate-950 p-4 text-xs leading-relaxed text-slate-100"><code>{{ finding.fix_snippet }}</code></pre>
+      <p class="finding-meta">{{ finding.id }} · Statement {{ finding.statement_index + 1 }}{% if finding.statement_sid %} · {{ finding.statement_sid }}{% endif %}</p>
+      <p class="finding-copy">{{ finding.why_it_matters }}</p>
+      <p class="finding-copy"><strong>Least-privilege fix.</strong> {{ finding.fix }}</p>
+      <details class="example">
+        <summary class="example-summary">Example IAM policy</summary>
+        <pre class="code-block"><code>{{ finding.fix_snippet }}</code></pre>
       </details>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="mt-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700">The current rules found no issues in this policy.</p>
+  <p class="card supporting empty-state">The current rules found no issues in this policy.</p>
   {% endif %}
 </section>
 {% endblock %}
