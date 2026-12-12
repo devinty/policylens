@@ -1,0 +1,12 @@
+name: Risky policy check proof
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.head_ref == 'checks/policylens-risky-policy'
+    uses: ./.github/workflows/policy-review.yml
+    with:
+      policy: tests/fixtures/bad-policy.json
